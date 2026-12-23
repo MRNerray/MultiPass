@@ -315,6 +315,23 @@
     .ny-bulb, .ny-spark, .ny-snow i{animation:none !important}
     .ny-snow{display:none !important}
   }
+
+  /* ---------- easter eggs hint ---------- */
+  .ee-hint{margin-top:12px; border:1px solid var(--border); border-radius:14px;
+    background:color-mix(in srgb, var(--surface) 60%, transparent);
+    transition:border-color .35s, background-color .35s}
+  .ee-hint summary{cursor:pointer; list-style:none; padding:11px 16px; font-size:14px; font-weight:600;
+    color:var(--text); display:flex; align-items:center; gap:9px}
+  .ee-hint summary::-webkit-details-marker{display:none}
+  .ee-hint summary::before{content:"✦"; color:var(--accent)}
+  .ee-hint summary::after{content:"+"; margin-left:auto; color:var(--muted); font-weight:500}
+  .ee-hint[open] summary::after{content:"\2212"}
+  .ee-hint[open] summary{border-bottom:1px solid var(--border)}
+  .ee-hint ul{margin:0; padding:12px 18px 14px 34px; display:grid; gap:6px; font-size:13.5px; color:var(--muted); line-height:1.55}
+  .ee-hint li::marker{color:var(--accent)}
+  .ee-hint b{color:var(--text); font-weight:600}
+  .ee-hint kbd{font-family:var(--mono); font-size:12px; color:var(--text); background:var(--surface-2);
+    border:1px solid var(--border-hi); border-radius:6px; padding:1px 6px}
 </style>
 </head>
 <body>
@@ -436,6 +453,15 @@
           <button type="button" class="chip" data-theme-btn="ocean" aria-pressed="false"><i style="background:#0284C7"></i>Ocean</button>
         </div>
       </div>
+      <details class="ee-hint" id="eeHint" open>
+        <summary data-i18n="ee.hintT">Пасхалки — как включить</summary>
+        <ul>
+          <li data-i18n="ee.hint1">Новогодний режим — 3 быстрых клика по чипу <b>Midnight</b>; ещё 3 клика или другая тема выключают его.</li>
+          <li data-i18n="ee.hint2">Конами-код — <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> на клавиатуре.</li>
+          <li data-i18n="ee.hint3">Секретное слово — наберите <kbd>mp</kbd> на клавиатуре.</li>
+          <li data-i18n="ee.hint4">Шутка с замком — двойной клик по строке «Хранилище зашифровано» в макете окна.</li>
+        </ul>
+      </details>
     </div>
   </section>
 
@@ -1584,6 +1610,56 @@ multipass.exe
     for (var lk in EE_TEXT) {
       if (!I18N[lk]) continue;
       for (var ek in EE_TEXT[lk]) I18N[lk]["ee." + ek] = EE_TEXT[lk][ek];
+    }
+  })();
+
+
+  var EE_HINT = {
+    ru: { hintT: "Пасхалки — как включить",
+      hint1: "Новогодний режим — 3 быстрых клика по чипу <b>Midnight</b>; ещё 3 клика или другая тема выключают его.",
+      hint2: "Конами-код — <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> на клавиатуре.",
+      hint3: "Секретное слово — наберите <kbd>mp</kbd> на клавиатуре.",
+      hint4: "Шутка с замком — двойной клик по строке «Хранилище зашифровано» в макете окна." },
+    en: { hintT: "Easter eggs — how to trigger",
+      hint1: "New Year mode — 3 quick clicks on the <b>Midnight</b> chip; 3 more clicks or any other theme turn it off.",
+      hint2: "Konami code — press <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> on the keyboard.",
+      hint3: "Secret word — type <kbd>mp</kbd> on the keyboard.",
+      hint4: "Lock joke — double-click the “Vault encrypted” line in the window mockup." },
+    de: { hintT: "Easter Eggs — so geht's",
+      hint1: "Neujahrsmodus — 3 schnelle Klicks auf das Chip <b>Midnight</b>; 3 weitere Klicks oder ein anderes Theme schalten ihn aus.",
+      hint2: "Konami-Code — <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> auf der Tastatur drücken.",
+      hint3: "Geheimwort — <kbd>mp</kbd> auf der Tastatur tippen.",
+      hint4: "Schloss-Scherz — Doppelklick auf die Zeile „Tresor verschlüsselt“ in der Fenstervorschau." },
+    fr: { hintT: "Easter eggs — comment les activer",
+      hint1: "Mode Nouvel An — 3 clics rapides sur la puce <b>Midnight</b> ; 3 autres clics ou un autre thème le désactivent.",
+      hint2: "Code Konami — <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> au clavier.",
+      hint3: "Mot secret — tapez <kbd>mp</kbd> au clavier.",
+      hint4: "Blague du cadenas — double-cliquez sur la ligne « Coffre chiffré » dans la maquette de la fenêtre." },
+    es: { hintT: "Easter eggs: cómo activarlos",
+      hint1: "Modo Año Nuevo — 3 clics rápidos en el chip <b>Midnight</b>; 3 clics más u otro tema lo desactivan.",
+      hint2: "Código Konami — pulsa <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> en el teclado.",
+      hint3: "Palabra secreta — escribe <kbd>mp</kbd> en el teclado.",
+      hint4: "Chiste del candado — doble clic en la línea «Cámara cifrada» del maquetado de la ventana." },
+    pt: { hintT: "Easter eggs — como ativar",
+      hint1: "Modo Ano-Novo — 3 cliques rápidos no chip <b>Midnight</b>; mais 3 cliques ou outro tema desligam o modo.",
+      hint2: "Código Konami — pressione <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> no teclado.",
+      hint3: "Palavra secreta — digite <kbd>mp</kbd> no teclado.",
+      hint4: "Piada do cadeado — clique duas vezes na linha «Cofre criptografado» no mockup da janela." },
+    zh: { hintT: "彩蛋：如何触发",
+      hint1: "新年模式 — 快速点击 <b>Midnight</b> 主题按钮 3 次；再点 3 次或选择其他主题即可关闭。",
+      hint2: "Konami 秘籍 — 在键盘上按 <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd>。",
+      hint3: "暗号 — 在键盘上输入 <kbd>mp</kbd>。",
+      hint4: "锁头玩笑 — 双击窗口模型中的“保险库已加密”那一行。" },
+    ja: { hintT: "イースターエッグの起動方法",
+      hint1: "ニューイヤーモード — <b>Midnight</b> チップを素早く 3 回クリック。もう 3 回または別のテーマで解除できます。",
+      hint2: "コナミコマンド — キーボードで <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> を押す。",
+      hint3: "合言葉 — キーボードで <kbd>mp</kbd> と入力。",
+      hint4: "ロックの小ネタ — ウィンドウのモックアップ内の「保管庫は暗号化済み」の行をダブルクリック。" }
+  };
+  (function () {
+    for (var lk in EE_HINT) {
+      if (!I18N[lk]) continue;
+      for (var ek in EE_HINT[lk]) I18N[lk]["ee." + ek] = EE_HINT[lk][ek];
     }
   })();
 
