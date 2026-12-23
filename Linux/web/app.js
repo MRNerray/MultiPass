@@ -1,16 +1,19 @@
 ﻿const $ = (id) => document.getElementById(id);
 const AVATAR_COLORS = ["#7C5CE0", "#0EA5E9", "#EC4899", "#F59E0B", "#10B981", "#6366F1", "#F43F5E", "#14B8A6"];
+const CATEGORY_IDS = ["other", "work", "personal", "finance", "social", "email", "games", "shopping", "entertainment", "education"];
+const PRESET_IDS = ["strong", "easy", "pin", "passphrase", "custom"];
 
 let api = null;
 const S = {
   title: "MultiPass by Critica",
-  version: "1.1.2",
+  version: "1.2.0",
   lang: "ru",
   langName: "Русский",
   strings: {},
   langs: [],
   themes: [],
   services: [],
+  categories: [],
   theme: "dark",
   base: "dark",
   new_year: false,
@@ -22,6 +25,16 @@ const S = {
   selected: null,
   isNew: true,
   settingsOpen: false,
+  settings: {
+    auto_lock_minutes: 5,
+    clipboard_seconds: 20,
+    close_to_tray: true,
+    hotkeys_enabled: true,
+  },
+  attachments: [],
+  currentTotp: "",
+  lastActivity: Date.now(),
+  fillingSettings: false,
 };
 
 function esc(value) {
@@ -107,8 +120,7 @@ function showAuth(mode) {
   S.authMode = mode;
   $("authScreen").hidden = false;
   $("mainScreen").hidden = true;
-  $("settingsModal").hidden = true;
-  S.settingsOpen = false;
+  closeAllModals();
   renderAuth();
 }
 
@@ -191,19 +203,98 @@ async function submitAuthForm() {
   }
 }
 
+/* ---------- categories & presets ---------- */
+
+function categoryLabel(id) {
+  const key = `cat_${id}`;
+  const text = t(key);
+  return text === key ? id : text;
+}
+
+function renderCategoryOptions() {
+  const ids = S.categories && S.categories.length ? S.categories : CATEGORY_IDS;
+  const categoryInput = $("categoryInput");
+  const categoryFilter = $("categoryFilter");
+  const curInput = categoryInput.value || "other";
+  const curFilter = categoryFilter.value || "";
+  categoryInput.innerHTML = ids.map((id) =>
+    `<option value="${esc(id)}">${esc(categoryLabel(id))}</option>`).join("");
+  categoryInput.value = ids.includes(curInput) ? curInput : (ids[0] || "other");
+  categoryFilter.innerHTML = `<option value="">${esc(t("filter_all"))}</option>` +
+    ids.map((id) => `<option value="${esc(id)}">${esc(categoryLabel(id))}</option>`).join("");
+  categoryFilter.value = ids.includes(curFilter) ? curFilter : "";
+}
+
+function renderTagFilter() {
+  const sel = $("tagFilter");
+  const prev = sel.value || "";
+  const tags = [];
+  const seen = new Set();
+  S.entries.forEach((e) => (e.tags || []).forEach((tag) => {
+    const low = String(tag).toLowerCase();
+    if (!seen.has(low)) { seen.add(low); tags.push(String(tag)); }
+  }));
+  tags.sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = `<option value="">${esc(t("filter_all_tags"))}</option>` +
+    tags.map((tag) => `<option value="${esc(tag)}">${esc(tag)}</option>`).join("");
+  sel.value = tags.includes(prev) ? prev : "";
+}
+
+function renderPresetOptions() {
+  const sel = $("presetSelect");
+  const prev = sel.value || "strong";
+  sel.innerHTML = PRESET_IDS.map((id) =>
+    `<option value="${id}">${esc(t(`preset_${id}`))}</option>`).join("");
+  sel.value = PRESET_IDS.includes(prev) ? prev : "strong";
+  syncPresetUI(false);
+}
+
+function syncPresetUI(resetLength = true) {
+  const preset = $("presetSelect").value || "strong";
+  const custom = preset === "custom";
+  const lengthInput = $("lengthInput");
+  ["genUpper", "genLower", "genDigits", "genSymbols", "genNoSimilar"].forEach((id) => { $(id).disabled = !custom; });
+  $("genOptions").classList.toggle("disabled", !custom);
+  if (resetLength) {
+    if (preset === "strong" || preset === "easy") lengthInput.value = "16";
+    else if (preset === "pin") lengthInput.value = "6";
+    else if (preset === "passphrase") lengthInput.value = "4";
+    else lengthInput.value = "16";
+  }
+  const editable = ["easy", "pin", "passphrase", "custom"].includes(preset);
+  lengthInput.disabled = !editable;
+  lengthInput.title = preset === "passphrase" ? t("gen_words") : "";
+}
+
 /* ---------- main ---------- */
+
+function closeAllModals() {
+  $("settingsModal").hidden = true;
+  $("auditModal").hidden = true;
+  $("historyModal").hidden = true;
+  $("dialogModal").hidden = true;
+  $("confirmModal").hidden = true;
+  $("langPopover").hidden = true;
+  $("serviceDrop").hidden = true;
+  S.settingsOpen = false;
+}
 
 function openMain(status = "") {
   S.screen = "main";
   $("authScreen").hidden = true;
   $("mainScreen").hidden = false;
-  $("settingsModal").hidden = true;
-  S.settingsOpen = false;
+  closeAllModals();
+  S.lastActivity = Date.now();
+  renderCategoryOptions();
+  renderPresetOptions();
+  renderTagFilter();
   updateMainStrings();
+  renderSettings();
   if (S.entries.length) selectEntry(0);
   else newEntry();
   if (status) setStatus(status, true);
   refreshList();
+  updateTotp();
 }
 
 function updateMainStrings() {
@@ -212,6 +303,11 @@ function updateMainStrings() {
   $("editorTitle").textContent = S.isNew ? t("editor_new") : t("editor_title");
   $("searchInput").placeholder = t("search_ph");
   $("serviceSearch").placeholder = t("search_ph");
+  renderCategoryOptions();
+  renderPresetOptions();
+  renderTagFilter();
+  renderAttachments();
+  refreshList();
 }
 
 function setStatus(text, ok = true) {
@@ -227,29 +323,45 @@ function entryColor(service) {
   return AVATAR_COLORS[sum % AVATAR_COLORS.length];
 }
 
+function entryMatches(entry, query, category, tag) {
+  if (category && (entry.category || "other") !== category) return false;
+  if (tag && !(entry.tags || []).some((x) => String(x).toLowerCase() === tag.toLowerCase())) return false;
+  if (!query) return true;
+  const hay = [
+    entry.service || "", entry.login || "", entry.notes || "", (entry.tags || []).join(" "),
+  ].join(" ").toLowerCase();
+  return hay.includes(query);
+}
+
 function refreshList() {
   const list = $("entriesList");
   if (!list) return;
   const query = ($("searchInput").value || "").trim().toLowerCase();
+  const category = $("categoryFilter").value || "";
+  const tag = $("tagFilter").value || "";
   const indices = [];
   S.entries.forEach((entry, index) => {
-    if (!query || entry[0].toLowerCase().includes(query) || (entry[1] || "").toLowerCase().includes(query)) indices.push(index);
+    if (entryMatches(entry, query, category, tag)) indices.push(index);
   });
   $("entriesCount").textContent = t("entries_count", { n: S.entries.length });
   if (!indices.length) {
-    list.innerHTML = `<div class="empty-list">○<br>${esc(query ? t("empty_search") : t("empty_none"))}</div>`;
+    list.innerHTML = `<div class="empty-list">○<br>${esc(query || category || tag ? t("empty_search") : t("empty_none"))}</div>`;
     return;
   }
   list.innerHTML = indices.map((index) => {
-    const [service, login] = S.entries[index];
+    const entry = S.entries[index];
+    const service = entry.service || "";
+    const login = entry.login || "";
     const selected = !S.isNew && S.selected === index;
     const color = entryColor(service);
     const initial = (service.trim()[0] || "?").toUpperCase();
+    const tags = (entry.tags || []).slice(0, 2).map((x) => `<span class="mini-tag">${esc(x)}</span>`).join("");
     return `<button class="entry-row${selected ? " selected" : ""}" data-index="${index}" type="button">
       <span class="avatar" style="background:${color}">${esc(initial)}</span>
       <span class="entry-info">
         <span class="entry-service">${esc(service)}</span>
         <span class="entry-login">${esc(login || t("no_login"))}</span>
+        ${tags ? `<span class="mini-tags">${tags}</span>` : ""}
       </span>
     </button>`;
   }).join("");
@@ -262,17 +374,26 @@ function selectEntry(index) {
   if (!(0 <= index && index < S.entries.length)) return;
   S.selected = index;
   S.isNew = false;
-  const [service, login, password] = S.entries[index];
-  $("serviceInput").value = service;
-  $("loginInput").value = login;
-  $("passwordInput").value = password;
+  const entry = S.entries[index];
+  $("serviceInput").value = entry.service || "";
+  $("loginInput").value = entry.login || "";
+  $("passwordInput").value = entry.password || "";
+  $("categoryInput").value = entry.category || "other";
+  $("tagsInput").value = (entry.tags || []).join(", ");
+  $("totpInput").value = entry.totp || "";
+  $("notesInput").value = entry.notes || "";
+  S.attachments = (entry.attachments || []).map((a) => ({ ...a }));
   $("showPwd").checked = false;
   $("passwordInput").type = "password";
   $("editorTitle").textContent = t("editor_title");
   $("deleteBtn").disabled = false;
+  $("historyBtn").disabled = false;
   setStatus("");
-  updateStrength(password);
+  updateStrength(entry.password || "");
+  renderAttachments();
   refreshList();
+  updateTotp();
+  S.lastActivity = Date.now();
 }
 
 function newEntry() {
@@ -281,14 +402,24 @@ function newEntry() {
   $("serviceInput").value = "";
   $("loginInput").value = "";
   $("passwordInput").value = "";
+  $("categoryInput").value = "other";
+  $("tagsInput").value = "";
+  $("totpInput").value = "";
+  $("notesInput").value = "";
+  S.attachments = [];
+  S.currentTotp = "";
+  $("totpCode").textContent = "—";
   $("showPwd").checked = false;
   $("passwordInput").type = "password";
   $("lengthInput").value = "16";
   $("editorTitle").textContent = t("editor_new");
   $("deleteBtn").disabled = true;
+  $("historyBtn").disabled = true;
   setStatus("");
   updateStrength("");
+  renderAttachments();
   refreshList();
+  S.lastActivity = Date.now();
 }
 
 let strengthSeq = 0;
@@ -318,8 +449,20 @@ async function updateStrength(password) {
 }
 
 async function generatePassword() {
+  const preset = $("presetSelect").value || "strong";
+  const lengthRaw = $("lengthInput").value;
+  const payload = {
+    preset,
+    length: parseInt(lengthRaw, 10) || 16,
+    words: parseInt(lengthRaw, 10) || 4,
+    upper: $("genUpper").checked,
+    lower: $("genLower").checked,
+    digits: $("genDigits").checked,
+    symbols: $("genSymbols").checked,
+    exclude_similar: $("genNoSimilar").checked,
+  };
   try {
-    const res = await api.generate($("lengthInput").value);
+    const res = await api.generate(payload);
     if (res.error) { setStatus(res.error, false); return; }
     $("passwordInput").value = res.password;
     $("showPwd").checked = true;
@@ -329,27 +472,148 @@ async function generatePassword() {
   } catch (err) { setStatus(String(err), false); }
 }
 
-async function copyPassword() {
-  const password = $("passwordInput").value;
-  if (!password) { setStatus(t("status_need_pwd"), false); return; }
-  try {
-    await navigator.clipboard.writeText(password);
-  } catch (err) {
-    const ta = document.createElement("textarea");
-    ta.value = password;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand("copy"); } catch (_) {}
-    ta.remove();
-  }
-  setStatus(t("status_copied"), true);
+function fallbackCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (_) {}
+  ta.remove();
 }
 
+async function copySecret(text, baseStatus = "") {
+  if (!text) { setStatus(t("status_need_pwd"), false); return; }
+  let res = null;
+  try { res = await api.copy_secret(text); } catch (_) { res = null; }
+  if (res && res.ok) {
+    const secs = Number(res.seconds || 0);
+    if (res.autoclear && secs > 0) setStatus(t("status_copied_clear", { sec: secs }), true);
+    else setStatus(baseStatus || t("status_copied"), true);
+    return;
+  }
+  try { await navigator.clipboard.writeText(text); }
+  catch (_) { fallbackCopy(text); }
+  const secs = res && res.seconds ? Number(res.seconds) : 0;
+  if (secs > 0) {
+    setTimeout(() => {
+      try {
+        navigator.clipboard.readText().then((cur) => {
+          if (cur === text) navigator.clipboard.writeText("");
+        }).catch(() => {});
+      } catch (_) {}
+    }, secs * 1000);
+  }
+  setStatus(baseStatus || t("status_copied"), true);
+}
+
+async function copyPassword() {
+  await copySecret($("passwordInput").value, t("status_copied"));
+}
+
+async function copyTotp() {
+  if (!S.currentTotp) { setStatus(t("totp_invalid"), false); return; }
+  await copySecret(S.currentTotp, t("status_totp_copied"));
+}
+
+async function updateTotp() {
+  if (S.screen !== "main") return;
+  const secret = ($("totpInput").value || "").trim();
+  const el = $("totpCode");
+  if (!secret) {
+    S.currentTotp = "";
+    el.textContent = t("totp_none");
+    el.classList.remove("bad");
+    return;
+  }
+  try {
+    const res = await api.totp_code(secret);
+    if (res && res.ok) {
+      S.currentTotp = res.code;
+      el.textContent = t("totp_code", { code: res.code, sec: res.remaining });
+      el.classList.remove("bad");
+    } else {
+      S.currentTotp = "";
+      el.textContent = t("totp_invalid");
+      el.classList.add("bad");
+    }
+  } catch (_) {
+    el.textContent = t("totp_invalid");
+  }
+}
+
+/* ---------- attachments ---------- */
+
+function fmtSize(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return `${n} Б`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} КБ`;
+  return `${(n / (1024 * 1024)).toFixed(2)} МБ`;
+}
+
+function renderAttachments() {
+  const list = $("attList");
+  if (!list) return;
+  if (!S.attachments.length) {
+    list.innerHTML = `<div class="att-empty">${esc(t("att_empty"))}</div>`;
+    return;
+  }
+  list.innerHTML = S.attachments.map((a, i) => `<div class="att-row">
+      <span class="att-name" title="${esc(a.name)}">📎 ${esc(a.name)}</span>
+      <span class="att-size">${esc(fmtSize(a.size))}</span>
+      <button class="glass-btn small" type="button" data-att-open="${i}">${esc(t("btn_open"))}</button>
+      <button class="glass-btn small ghost" type="button" data-att-remove="${i}">${esc(t("btn_remove"))}</button>
+    </div>`).join("");
+  list.querySelectorAll("[data-att-open]").forEach((btn) => {
+    btn.addEventListener("click", () => saveAttachment(Number(btn.dataset.attOpen)));
+  });
+  list.querySelectorAll("[data-att-remove]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      S.attachments.splice(Number(btn.dataset.attRemove), 1);
+      renderAttachments();
+      setStatus(t("status_attachment_removed"), true);
+    });
+  });
+}
+
+async function addAttachment() {
+  try {
+    const res = await api.pick_attachment();
+    if (!res || res.cancelled) return;
+    if (res.error) { setStatus(res.error, false); return; }
+    if (res.ok && res.attachment) {
+      const total = S.attachments.reduce((sum, a) => sum + Number(a.size || 0), 0) + Number(res.attachment.size || 0);
+      if (total > 25 * 1024 * 1024) { setStatus(t("att_total_too_big"), false); return; }
+      S.attachments.push(res.attachment);
+      renderAttachments();
+      setStatus(t("status_attachment_added"), true);
+    }
+  } catch (err) { setStatus(String(err), false); }
+}
+
+async function saveAttachment(index) {
+  const att = S.attachments[index];
+  if (!att) return;
+  try {
+    const res = await api.save_attachment(att.name, att.data);
+    if (!res || res.cancelled) return;
+    if (res.error) { setStatus(res.error, false); return; }
+    toast(res.status || t("status_attachment_saved"));
+  } catch (err) { setStatus(String(err), false); }
+}
+
+/* ---------- save / delete / auto-type ---------- */
+
 async function saveEntry() {
+  const tags = ($("tagsInput").value || "").split(",").map((x) => x.trim()).filter(Boolean);
   const payload = {
     service: $("serviceInput").value,
     login: $("loginInput").value,
     password: $("passwordInput").value,
+    category: $("categoryInput").value || "other",
+    tags,
+    totp: $("totpInput").value,
+    notes: $("notesInput").value,
+    attachments: S.attachments,
     is_new: S.isNew,
     index: S.selected,
   };
@@ -359,11 +623,17 @@ async function saveEntry() {
     S.entries = res.entries;
     S.selected = res.index;
     S.isNew = false;
+    const saved = S.entries[S.selected];
+    S.attachments = (saved.attachments || []).map((a) => ({ ...a }));
     $("searchInput").value = "";
     $("editorTitle").textContent = t("editor_title");
     $("deleteBtn").disabled = false;
+    $("historyBtn").disabled = false;
+    renderTagFilter();
+    renderAttachments();
     refreshList();
     setStatus(res.status, true);
+    S.lastActivity = Date.now();
   } catch (err) { setStatus(String(err), false); }
 }
 
@@ -378,12 +648,13 @@ function askConfirm(title, text, onOk) {
 
 function deleteEntry() {
   if (S.isNew || S.selected === null) return;
-  const service = S.entries[S.selected][0];
+  const service = S.entries[S.selected].service || "";
   askConfirm(t("confirm_title"), t("confirm_text", { service }), async () => {
     try {
       const res = await api.delete_entry(S.selected);
       if (res.error) { setStatus(res.error, false); return; }
       S.entries = res.entries;
+      renderTagFilter();
       if (S.entries.length) selectEntry(res.index ?? 0);
       else newEntry();
       setStatus(res.status, true);
@@ -391,12 +662,112 @@ function deleteEntry() {
   });
 }
 
-async function lockApp() {
+async function autoTypeEntry() {
+  if (S.screen !== "main") return;
+  try {
+    const res = await api.auto_type($("loginInput").value, $("passwordInput").value, $("totpInput").value);
+    if (res && res.error) { setStatus(res.error, false); toast(res.error); return; }
+    if (res && res.status) { toast(res.status); setStatus(res.status, true); }
+  } catch (err) { setStatus(String(err), false); }
+}
+
+async function lockApp(auto = false) {
   try { await api.lock(); } catch (_) {}
   S.entries = [];
   S.selected = null;
   S.isNew = true;
+  S.attachments = [];
   showAuth("login");
+  if (auto) toast(t("status_auto_locked"));
+}
+
+/* ---------- audit & history ---------- */
+
+async function openAudit() {
+  if (S.screen !== "main") return;
+  $("auditModal").hidden = false;
+  $("auditBody").innerHTML = `<div class="empty-list">…</div>`;
+  try {
+    const res = await api.audit();
+    renderAudit(res);
+  } catch (err) { $("auditBody").innerHTML = `<p class="error">${esc(String(err))}</p>`; }
+}
+
+function renderAudit(res) {
+  const body = $("auditBody");
+  if (!res || !res.total) {
+    body.innerHTML = `<div class="empty-list">${esc(t("audit_empty"))}</div>`;
+    return;
+  }
+  const stats = [
+    [t("audit_total"), res.total, ""],
+    [t("audit_weak"), res.weak, res.weak ? "bad" : ""],
+    [t("audit_reused"), res.reused, res.reused ? "bad" : ""],
+    [t("audit_old"), res.old, res.old ? "warn" : ""],
+    [t("audit_score"), res.score, res.score >= 80 ? "good" : (res.score >= 50 ? "warn" : "bad")],
+  ];
+  const scoreClass = res.score >= 80 ? "good" : (res.score >= 50 ? "warn" : "bad");
+  let html = `<div class="audit-top">
+    <div class="audit-score ${scoreClass}"><span class="audit-score-num">${esc(res.score)}</span><span class="audit-score-label">${esc(t("audit_score"))}</span></div>
+    <div class="audit-stats">${stats.map(([label, value, cls]) => `<div class="audit-stat ${cls}"><b>${esc(value)}</b><span>${esc(label)}</span></div>`).join("")}</div>
+  </div>`;
+  if (res.good) {
+    html += `<div class="audit-good">✓ ${esc(t("audit_good"))}</div>`;
+  } else {
+    html += `<div class="audit-issues">` + res.issues.map((issue) => {
+      const parts = [];
+      (issue.codes || []).forEach((code) => {
+        if (code === "weak") parts.push(t("audit_issue_weak"));
+        else if (code === "reused") parts.push(t("audit_issue_reused", { n: issue.reuse_count || 2 }));
+        else if (code === "old") parts.push(t("audit_issue_old", { days: issue.days || 180 }));
+        else if (code === "short") parts.push(t("audit_issue_short"));
+      });
+      return `<button class="audit-issue" data-index="${issue.index}" type="button">
+        <span class="audit-issue-name">${esc(issue.service)}<small>${esc(issue.login || "")}</small></span>
+        <span class="audit-issue-codes">${parts.map((p) => `<span class="mini-tag bad">${esc(p)}</span>`).join("")}</span>
+      </button>`;
+    }).join("") + `</div>`;
+  }
+  body.innerHTML = html;
+  body.querySelectorAll(".audit-issue").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("auditModal").hidden = true;
+      selectEntry(Number(btn.dataset.index));
+    });
+  });
+}
+
+function openHistory() {
+  if (S.isNew || S.selected === null) return;
+  const entry = S.entries[S.selected];
+  $("historySub").textContent = t("history_sub", { service: entry.service || "" });
+  const history = (entry.history || []).slice().reverse();
+  const list = $("historyList");
+  if (!history.length) {
+    list.innerHTML = `<div class="empty-list">${esc(t("history_empty"))}</div>`;
+  } else {
+    list.innerHTML = history.map((item, idx) => {
+      let when = "";
+      try { when = new Date(Number(item.at || 0) * 1000).toLocaleString(S.lang || undefined); } catch (_) { when = ""; }
+      return `<div class="history-row">
+        <div class="history-info">
+          <code class="history-pwd">${esc(item.pwd || "")}</code>
+          <span class="history-at">${esc(t("history_at", { date: when }))}</span>
+        </div>
+        <button class="glass-btn small" type="button" data-history-index="${idx}">${esc(t("history_restore"))}</button>
+      </div>`;
+    }).join("");
+    list.querySelectorAll("[data-history-index]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = history[Number(btn.dataset.historyIndex)];
+        $("passwordInput").value = item.pwd || "";
+        updateStrength(item.pwd || "");
+        $("historyModal").hidden = true;
+        setStatus(t("status_history_restored"), true);
+      });
+    });
+  }
+  $("historyModal").hidden = false;
 }
 
 /* ---------- language popover ---------- */
@@ -448,9 +819,9 @@ async function chooseLang(code) {
       renderAuth();
     } else {
       updateMainStrings();
-      refreshList();
       updateStrength($("passwordInput").value);
       if (S.settingsOpen) renderSettings();
+      updateTotp();
     }
     const current = S.themes.find((th) => th.id === S.theme);
     if (current) applyPalette(current.palette, current.base);
@@ -508,6 +879,35 @@ function renderSettings() {
     card.addEventListener("click", () => pickTheme(card.dataset.theme));
   });
   $("themeToggle").textContent = S.base === "dark" ? "☀" : "☾";
+  fillSettingsUI();
+}
+
+function fillSettingsUI() {
+  S.fillingSettings = true;
+  $("setAutoLock").value = S.settings.auto_lock_minutes ?? 5;
+  $("setClipboard").value = S.settings.clipboard_seconds ?? 20;
+  $("setTray").checked = S.settings.close_to_tray !== false;
+  $("setHotkeys").checked = S.settings.hotkeys_enabled !== false;
+  S.fillingSettings = false;
+}
+
+async function saveSettingsFromUI() {
+  if (S.fillingSettings) return;
+  const payload = {
+    auto_lock_minutes: Math.max(0, Math.min(120, parseInt($("setAutoLock").value, 10) || 0)),
+    clipboard_seconds: Math.max(0, Math.min(120, parseInt($("setClipboard").value, 10) || 0)),
+    close_to_tray: $("setTray").checked,
+    hotkeys_enabled: $("setHotkeys").checked,
+  };
+  try {
+    const res = await api.update_settings(payload);
+    if (res && res.ok) {
+      S.settings = res.settings;
+      fillSettingsUI();
+      S.lastActivity = Date.now();
+      toast(res.status || t("status_settings_saved"));
+    }
+  } catch (err) { toast(String(err)); }
 }
 
 function openSettings() {
@@ -639,7 +1039,10 @@ async function importVault() {
         const res = await api.import_vault(path, v[0]);
         if (!res.error) {
           S.entries = res.entries || S.entries;
-          if (S.screen === "main") refreshList();
+          if (S.screen === "main") {
+            renderTagFilter();
+            refreshList();
+          }
           toast(res.status);
         }
         return res;
@@ -647,6 +1050,32 @@ async function importVault() {
     });
   } catch (err) { toast(String(err)); }
 }
+
+/* ---------- inactivity auto-lock & global actions ---------- */
+
+function markActivity() {
+  if (S.screen === "main") S.lastActivity = Date.now();
+}
+
+function checkAutoLock() {
+  if (S.screen !== "main") return;
+  const minutes = Number(S.settings.auto_lock_minutes || 0);
+  if (minutes > 0 && Date.now() - S.lastActivity > minutes * 60000) {
+    lockApp(true);
+  }
+}
+
+window.__externalAction = async function (action) {
+  if (action === "lock") {
+    S.entries = [];
+    S.selected = null;
+    S.isNew = true;
+    S.attachments = [];
+    showAuth("login");
+  } else if (action === "autotype") {
+    if (S.screen === "main") await autoTypeEntry();
+  }
+};
 
 /* ---------- wiring ---------- */
 
@@ -659,27 +1088,45 @@ function bindEvents() {
   $("themeToggle").addEventListener("click", toggleTheme);
   $("winMin").addEventListener("click", () => api.minimize());
   $("winMax").addEventListener("click", () => api.toggle_maximize());
-  $("winClose").addEventListener("click", () => api.close());
+  $("winClose").addEventListener("click", async () => { try { await api.close(); } catch (_) {} });
 
   $("settingsBtn").addEventListener("click", openSettings);
-  $("lockBtn").addEventListener("click", lockApp);
+  $("lockBtn").addEventListener("click", () => lockApp(false));
   $("settingsClose").addEventListener("click", closeSettings);
-  $("settingsLockBtn").addEventListener("click", async () => { closeSettings(); await lockApp(); });
+  $("settingsLockBtn").addEventListener("click", async () => { closeSettings(); await lockApp(false); });
   $("newYearBtn").addEventListener("click", toggleNewYear);
   $("changeMasterBtn").addEventListener("click", changeMaster);
   $("exportBtn").addEventListener("click", exportVault);
   $("importBtn").addEventListener("click", importVault);
 
+  $("auditBtn").addEventListener("click", openAudit);
+  $("auditClose").addEventListener("click", () => { $("auditModal").hidden = true; });
+  $("historyClose").addEventListener("click", () => { $("historyModal").hidden = true; });
+  $("auditModal").addEventListener("click", (e) => { if (e.target.id === "auditModal") $("auditModal").hidden = true; });
+  $("historyModal").addEventListener("click", (e) => { if (e.target.id === "historyModal") $("historyModal").hidden = true; });
+
   $("searchInput").addEventListener("input", refreshList);
+  $("categoryFilter").addEventListener("change", refreshList);
+  $("tagFilter").addEventListener("change", refreshList);
   $("newBtn").addEventListener("click", newEntry);
   $("saveBtn").addEventListener("click", saveEntry);
   $("deleteBtn").addEventListener("click", deleteEntry);
   $("generateBtn").addEventListener("click", generatePassword);
   $("copyBtn").addEventListener("click", copyPassword);
+  $("autotypeBtn").addEventListener("click", autoTypeEntry);
+  $("historyBtn").addEventListener("click", openHistory);
+  $("addAttBtn").addEventListener("click", addAttachment);
+  $("totpCopyBtn").addEventListener("click", copyTotp);
+  $("totpInput").addEventListener("input", updateTotp);
+  $("presetSelect").addEventListener("change", () => syncPresetUI(true));
   $("showPwd").addEventListener("change", (e) => {
     $("passwordInput").type = e.target.checked ? "text" : "password";
   });
   $("passwordInput").addEventListener("input", (e) => updateStrength(e.target.value));
+
+  ["setAutoLock", "setClipboard", "setTray", "setHotkeys"].forEach((id) => {
+    $(id).addEventListener("change", saveSettingsFromUI);
+  });
 
   $("serviceToggle").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -699,13 +1146,34 @@ function bindEvents() {
     $("langPopover").hidden = true;
     $("serviceDrop").hidden = true;
   });
+
+  ["mousemove", "mousedown", "keydown", "wheel", "touchstart", "input"].forEach((ev) => {
+    document.addEventListener(ev, markActivity, true);
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       $("langPopover").hidden = true;
       $("serviceDrop").hidden = true;
       $("dialogModal").hidden = true;
       $("confirmModal").hidden = true;
+      $("auditModal").hidden = true;
+      $("historyModal").hidden = true;
       if (S.settingsOpen) closeSettings();
+      return;
+    }
+    if (S.screen !== "main") return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && !e.shiftKey && e.key.toLowerCase() === "s") {
+      e.preventDefault(); saveEntry();
+    } else if (ctrl && !e.shiftKey && e.key.toLowerCase() === "f") {
+      e.preventDefault(); $("searchInput").focus(); $("searchInput").select();
+    } else if (ctrl && !e.shiftKey && e.key.toLowerCase() === "n") {
+      e.preventDefault(); newEntry();
+    } else if (ctrl && !e.shiftKey && e.key.toLowerCase() === "g") {
+      e.preventDefault(); generatePassword();
+    } else if (ctrl && e.shiftKey && e.key.toLowerCase() === "c") {
+      e.preventDefault(); copyPassword();
     }
   });
 }
@@ -721,6 +1189,8 @@ async function init() {
   S.langs = boot.langs;
   S.themes = boot.themes;
   S.services = boot.services;
+  S.categories = boot.categories || CATEGORY_IDS;
+  S.settings = boot.settings || S.settings;
   S.theme = boot.theme;
   S.new_year = boot.new_year;
   S.user_name = boot.user_name;
@@ -730,6 +1200,9 @@ async function init() {
   refreshLangLabel();
   applyStaticStrings();
   renderNewYear();
+  renderCategoryOptions();
+  renderPresetOptions();
+  fillSettingsUI();
   document.documentElement.dir = ["ar", "he", "fa", "ur"].includes(S.lang) ? "rtl" : "ltr";
   if (!S.user_name) showAuth("name");
   else if (!S.has_vault) showAuth("create");
@@ -756,5 +1229,9 @@ async function startApp() {
 }
 
 window.addEventListener("pywebviewready", startApp);
-document.addEventListener("DOMContentLoaded", () => setTimeout(startApp, 80));
+document.addEventListener("DOMContentLoaded", () => {
+  setTimeout(startApp, 80);
+  setInterval(updateTotp, 1000);
+  setInterval(checkAutoLock, 5000);
+});
 setInterval(startApp, 120);

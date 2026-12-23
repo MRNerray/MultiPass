@@ -29,7 +29,7 @@
       <button id="themeToggle" class="glass-icon-btn" type="button" title="Theme">☀</button>
       <div class="win-actions">
         <button id="winMin" class="win-btn" type="button">—</button>
-        <button id="winMax" class="win-btn" type="button">□</button>
+        <button id="winMax" class="win-btn" type="button">▢</button>
         <button id="winClose" class="win-btn close" type="button">✕</button>
       </div>
     </div>
@@ -58,6 +58,7 @@
       <div class="glass-bar top-bar">
         <div id="greeting" class="greeting"></div>
         <div class="top-actions">
+          <button id="auditBtn" class="glass-btn" type="button">🛡 <span data-i18n="btn_audit"></span></button>
           <button id="settingsBtn" class="glass-btn" type="button">⚙ <span data-i18n="btn_settings"></span></button>
           <button id="lockBtn" class="glass-btn" type="button" data-i18n="btn_lock"></button>
         </div>
@@ -71,6 +72,10 @@
           </div>
           <label class="field-label" for="searchInput" data-i18n="search_label"></label>
           <input id="searchInput" class="glass-input" type="text" autocomplete="off">
+          <div class="filter-row">
+            <select id="categoryFilter" class="glass-input glass-select"></select>
+            <select id="tagFilter" class="glass-input glass-select"></select>
+          </div>
           <div id="entriesList" class="entries-list glass-inset"></div>
           <button id="newBtn" class="glass-btn accent-outline" type="button" data-i18n="btn_new"></button>
         </aside>
@@ -94,23 +99,64 @@
                 <div id="serviceList" class="service-list"></div>
               </div>
             </div>
+
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="categoryInput" data-i18n="field_category"></label>
+                <select id="categoryInput" class="glass-input glass-select"></select>
+              </div>
+              <div>
+                <label class="field-label" for="tagsInput" data-i18n="field_tags"></label>
+                <input id="tagsInput" class="glass-input" type="text" autocomplete="off">
+              </div>
+            </div>
+
             <label class="field-label" for="loginInput" data-i18n="field_login"></label>
             <input id="loginInput" class="glass-input" type="text" autocomplete="off">
+
             <div class="label-row">
               <label class="field-label" for="passwordInput" data-i18n="field_password"></label>
               <label class="check"><input id="showPwd" type="checkbox"><span data-i18n="show_password"></span></label>
             </div>
             <input id="passwordInput" class="glass-input" type="password" autocomplete="off">
+
             <div class="generator-row">
-              <label class="field-label" for="lengthInput" data-i18n="field_length"></label>
+              <label class="field-label" for="presetSelect" data-i18n="btn_generate"></label>
+              <select id="presetSelect" class="glass-input glass-select preset-select"></select>
               <input id="lengthInput" class="glass-input length-input" type="text" value="16">
               <button id="generateBtn" class="glass-btn soft" type="button" data-i18n="btn_generate"></button>
               <button id="copyBtn" class="glass-btn ghost" type="button" data-i18n="btn_copy"></button>
             </div>
+            <div id="genOptions" class="gen-options">
+              <label class="check"><input id="genUpper" type="checkbox" checked><span data-i18n="gen_upper"></span></label>
+              <label class="check"><input id="genLower" type="checkbox" checked><span data-i18n="gen_lower"></span></label>
+              <label class="check"><input id="genDigits" type="checkbox" checked><span data-i18n="gen_digits"></span></label>
+              <label class="check"><input id="genSymbols" type="checkbox" checked><span data-i18n="gen_symbols"></span></label>
+              <label class="check"><input id="genNoSimilar" type="checkbox"><span data-i18n="gen_no_similar"></span></label>
+            </div>
             <p class="hint" data-i18n="password_note"></p>
+
+            <label class="field-label" for="totpInput" data-i18n="field_totp"></label>
+            <div class="totp-row">
+              <input id="totpInput" class="glass-input" type="text" autocomplete="off">
+              <span id="totpCode" class="totp-code glass-inset">—</span>
+              <button id="totpCopyBtn" class="glass-btn small" type="button" data-i18n="totp_copy"></button>
+            </div>
+
+            <label class="field-label" for="notesInput" data-i18n="field_notes"></label>
+            <textarea id="notesInput" class="glass-input glass-textarea" rows="3"></textarea>
+
+            <div class="label-row">
+              <span class="field-label" data-i18n="sec_attachments"></span>
+              <button id="addAttBtn" class="glass-btn small" type="button" data-i18n="btn_add_attachment"></button>
+            </div>
+            <div id="attList" class="att-list glass-inset"></div>
+
             <p id="formStatus" class="status"></p>
             <div class="editor-actions">
               <button id="saveBtn" class="glass-btn primary" type="button" data-i18n="btn_save"></button>
+              <button id="autotypeBtn" class="glass-btn soft" type="button" data-i18n="btn_autotype"></button>
+              <button id="historyBtn" class="glass-btn ghost" type="button" data-i18n="btn_history"></button>
               <button id="deleteBtn" class="glass-btn danger" type="button" data-i18n="btn_delete"></button>
             </div>
           </div>
@@ -138,6 +184,20 @@
           <span class="tag" data-i18n="sec_language"></span>
           <button id="settingsLangBtn" class="glass-btn small" type="button"></button>
         </div>
+        <div class="section-head"><span class="tag" data-i18n="sec_behavior"></span></div>
+        <div class="settings-grid">
+          <div class="setting-item">
+            <span data-i18n="set_autolock"></span>
+            <input id="setAutoLock" class="glass-input setting-input" type="number" min="0" max="120" step="1">
+          </div>
+          <div class="setting-item">
+            <span data-i18n="set_clipboard"></span>
+            <input id="setClipboard" class="glass-input setting-input" type="number" min="0" max="120" step="1">
+          </div>
+          <label class="check setting-check"><input id="setTray" type="checkbox"><span data-i18n="set_tray"></span></label>
+          <label class="check setting-check"><input id="setHotkeys" type="checkbox"><span data-i18n="set_hotkeys"></span></label>
+        </div>
+        <p class="hint" data-i18n="hotkeys_hint"></p>
         <div class="section-head"><span class="tag" data-i18n="sec_security"></span></div>
         <div class="button-row">
           <button id="changeMasterBtn" class="glass-btn" type="button" data-i18n="menu_change"></button>
@@ -151,6 +211,32 @@
         <div class="about glass-inset"><p data-i18n="about_line"></p></div>
         <p class="hint" data-i18n="settings_hint"></p>
       </div>
+    </div>
+  </div>
+
+  <div id="auditModal" class="modal-backdrop" hidden>
+    <div class="glass-modal audit-modal">
+      <div class="modal-head">
+        <div>
+          <h2 data-i18n="audit_title"></h2>
+          <p class="muted" data-i18n="audit_sub"></p>
+        </div>
+        <button id="auditClose" class="glass-icon-btn" type="button">✕</button>
+      </div>
+      <div id="auditBody"></div>
+    </div>
+  </div>
+
+  <div id="historyModal" class="modal-backdrop" hidden>
+    <div class="glass-modal history-modal">
+      <div class="modal-head">
+        <div>
+          <h2 data-i18n="history_title"></h2>
+          <p id="historySub" class="muted"></p>
+        </div>
+        <button id="historyClose" class="glass-icon-btn" type="button">✕</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
     </div>
   </div>
 

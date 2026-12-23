@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
