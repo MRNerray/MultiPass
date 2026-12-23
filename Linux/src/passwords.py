@@ -68,9 +68,18 @@ def generate_by_options(options=None, master=None):
         return _clean(value) or generate_by_options({"preset": "pin", "length": length}, master)
     if preset == "passphrase":
         count = max(3, min(8, int(opts.get("words") or 4)))
-        sep = "-"
-        value = sep.join(rng.choice(WORDS) for _ in range(count))
-        return _clean(value) or generate_by_options({"preset": "passphrase", "words": count}, master)
+        sep = str(opts.get("separator") or "-")[:4]
+        capitalize = bool(opts.get("capitalize", False))
+        words = []
+        for _ in range(count):
+            word = rng.choice(WORDS)
+            if capitalize:
+                word = word[:1].upper() + word[1:]
+            words.append(word)
+        value = sep.join(words)
+        if opts.get("digits_tail"):
+            value += str(rng.randint(0, 99))
+        return _clean(value) or generate_by_options({"preset": "passphrase", "words": count, "separator": sep, "capitalize": capitalize}, master)
 
     if preset == "strong":
         length, flags = 16, (True, True, True, True, False)

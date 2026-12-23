@@ -10,6 +10,23 @@
 
 ---
 
+## What's new in 1.2.1
+
+- **15 more languages — 256 in total** — `zh-HK`, `fil`, `es-419`, `pt-BR`, `fr-CA`, `de-AT`, `nl-BE`, `ar-SA`, `bn-IN`, `pa-Arab`, `ms-Arab`, `bs-Cyrl`, `mni-Mtei`, `nb`, `sh`; translations in `src/i18n.py` and `installer/i18n.py`
+- **Encrypted file sync** — via a shared folder (Yandex Disk, OneDrive, Dropbox) or WebDAV; «Choose folder» and «Sync now» buttons, optional sync after saving
+- **Password breach check** — Have I Been Pwned via k-anonymity (only the first 5 characters of the SHA-1 hash are sent); breached entries are flagged in the audit
+- **Import from KeePass (KDBX), Bitwarden, 1Password, Chrome/Edge and CSV** — with field mapping and duplicate removal
+- **Entry types and templates** — regular entry, bank card, documents/passport, API keys, SSH keys, software licenses, Wi-Fi and secure note; URL field with an «Open» button
+- **Folders, tags, categories, favorites and pinning** — list sorting and filters: by name, date, category, breach status
+- **Entry password history** — previous passwords with dates, any of them can be restored
+- **Trash** — deleted entries can be restored
+- **Action journal** — when an entry was created or edited, when the vault was unlocked and what login errors occurred
+- **Login protection** — inactivity auto-lock, delay after failed attempts and a login attempt limit, lock on Windows lock
+- **Configurable hotkeys and Windows autostart** — quick search on `Ctrl+Alt+F`, copy a password from the tray menu
+- **Passphrase generator and generator profiles** — Strong, Easy, PIN, Passphrase and a custom mode
+- **Rotating automatic backups**, PDF/HTML audit report, Windows notifications about overdue reminders, Emergency Kit
+- **Version 1.2.1** — `multipass.exe`, `multipass-cli.exe` and `MultiPass-Setup.exe` rebuilt; `docs\MultiPass.{pptx,pdf,docx}` and the presentation updated
+
 ## What's new in 1.2.0
 
 - **TOTP (2FA) codes** — every entry can store a TOTP secret (base32 or an `otpauth://` link); the app shows the current one-time code with a countdown and copies it in one click
@@ -59,7 +76,7 @@
 - **100 built-in services** — suggestions for the service field when adding an entry: VK, Yandex, banks, mobile operators, marketplaces, delivery, cinemas, music, cloud storage and more
 - **7 color themes** — dark, midnight, forest, sunset, light, sand, ocean; the Linux edition adds a «Linux» theme in the Yaru style and uses it by default
 - **New Year mode** — one button in Settings turns on the Midnight theme, adds a garland under the window header (blinking lights, baubles with highlights, snowflakes) and changes the title to «MultiPass ❄»; the state is stored in `settings.json` (`new_year`) and resets when another theme is selected
-- **241 interface languages** — Russian, English, Kazakh, German, French, Spanish, Chinese, Japanese, and 230 more, from Arabic to Zulu
+- **256 interface languages** — Russian, English, Kazakh, German, French, Spanish, Chinese, Japanese, and 248 more, from Arabic to Zulu
 - **User profile** — the app greets you by the name you enter once
 - **Windows and Linux** — an installer and uninstaller for Windows 10/11, standalone executables, and a Linux edition with `run.sh`, `run-cli.sh`, `install.sh` and `build_linux.sh`
 
@@ -195,11 +212,16 @@ Chat-9/
 │   ├── passwords.py       generator presets and strength levels
 │   ├── totp_tool.py       TOTP (2FA) codes
 │   ├── audit_tool.py      password audit (weak, reused, old, short)
+│   ├── sync_tool.py       vault file sync (shared folder, WebDAV)
+│   ├── importers.py       KeePass / Bitwarden / 1Password and CSV import
+│   ├── journal_tool.py    action journal
+│   ├── login_guard.py     login attempt limit and delay
+│   ├── autostart.py       Windows autostart
 │   ├── clipboard_tool.py  clipboard auto-clear
 │   ├── desktop_integration.py  system tray, global hotkeys, auto-type (Windows)
 │   ├── extra_i18n.py      additional UI strings for the 1.2 features
 │   ├── services.py        100 built-in services
-│   ├── i18n.py            241 languages, UI strings
+│   ├── i18n.py            256 languages, UI strings
 │   ├── theme.py           7 color themes (+ the Linux theme)
 │   ├── ui_*.py            Tk interface screens (auth, main, dialogs, base widgets)
 │   ├── settings.py        language, theme, New Year mode and behaviour settings

@@ -1,23 +1,16 @@
+import ctypes
+import ctypes.wintypes as wt
 import math
 import os
-import sys
 import tkinter as tk
 
 import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageFilter, ImageTk
 
 from i18n import LANGS, Translator
-from paths import ICON_PATH, ICON_PNG_PATH
+from paths import ICON_PATH
 from settings import save_settings
 from theme import base_mode, lerp_color, load_icon_image, make_font
-
-IS_WINDOWS = os.name == "nt"
-if IS_WINDOWS:
-    import ctypes
-    import ctypes.wintypes as wt
-else:
-    ctypes = None
-    wt = None
 
 MIN_WIDTH, MIN_HEIGHT = 1060, 720
 CORNER_RADIUS = 16
@@ -36,41 +29,25 @@ RESIZE_CURSORS = {
 
 
 class BaseMixin:
-    def _set_iconphoto(self, window):
-        if os.path.exists(ICON_PNG_PATH):
+    def _apply_icon(self):
+        if os.path.exists(ICON_PATH):
             try:
-                if getattr(self, "_tk_icon", None) is None:
-                    self._tk_icon = tk.PhotoImage(file=ICON_PNG_PATH)
-                window.iconphoto(True, self._tk_icon)
+                self.iconbitmap(ICON_PATH)
             except Exception:
                 pass
 
-    def _apply_icon(self):
-        if IS_WINDOWS:
-            if os.path.exists(ICON_PATH):
-                try:
-                    self.iconbitmap(ICON_PATH)
-                except Exception:
-                    pass
-        else:
-            self._set_iconphoto(self)
-
     def _apply_toplevel_icon(self, window):
-        if IS_WINDOWS:
-            if os.path.exists(ICON_PATH):
-                try:
-                    window.iconbitmap(ICON_PATH)
-                except Exception:
-                    pass
-        else:
-            self._set_iconphoto(window)
+        if os.path.exists(ICON_PATH):
+            try:
+                window.iconbitmap(ICON_PATH)
+            except Exception:
+                pass
 
     def _load_icons(self):
-        icon_file = ICON_PATH if IS_WINDOWS else (ICON_PNG_PATH if os.path.exists(ICON_PNG_PATH) else ICON_PATH)
-        if os.path.exists(icon_file):
-            self._icon_big = load_icon_image(icon_file, 76)
-            self._icon_mid = load_icon_image(icon_file, 38)
-            self._icon_small = load_icon_image(icon_file, 20)
+        if os.path.exists(ICON_PATH):
+            self._icon_big = load_icon_image(ICON_PATH, 76)
+            self._icon_mid = load_icon_image(ICON_PATH, 38)
+            self._icon_small = load_icon_image(ICON_PATH, 20)
         else:
             self._icon_big = None
             self._icon_mid = None
@@ -82,8 +59,6 @@ class BaseMixin:
         return parent or hwnd
 
     def _style_toplevel(self, window):
-        if not IS_WINDOWS:
-            return
         try:
             window.update_idletasks()
             hwnd = ctypes.windll.user32.GetParent(window.winfo_id()) or window.winfo_id()
@@ -97,8 +72,6 @@ class BaseMixin:
             pass
 
     def _update_titlebar(self):
-        if not IS_WINDOWS:
-            return
         try:
             hwnd = self._hwnd()
             corner = ctypes.c_int(2)
@@ -107,8 +80,6 @@ class BaseMixin:
             pass
 
     def _apply_window_style(self):
-        if not IS_WINDOWS:
-            return
         try:
             hwnd = self._hwnd()
             style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
@@ -119,8 +90,6 @@ class BaseMixin:
 
     def _apply_round_region(self):
         self._region_job = None
-        if not IS_WINDOWS:
-            return
         try:
             hwnd = self._hwnd()
             if self._maximized:
@@ -135,8 +104,6 @@ class BaseMixin:
             pass
 
     def _schedule_region(self):
-        if not IS_WINDOWS:
-            return
         if getattr(self, "_region_job", None):
             try:
                 self.after_cancel(self._region_job)
@@ -315,6 +282,9 @@ class BaseMixin:
             pass
 
     def _add_background(self):
+        # Liquid Glass: на экранах входа рисуем мягкое аврора-свечение на
+        # отдельном Canvas под карточкой; в основном окне фон остаётся ровным,
+        # чтобы прозрачные контейнеры CustomTkinter не давали прямоугольных «дыр».
         self.configure(fg_color=self.p["BG"])
         self._bg_label = None
         self._bg_image = None
@@ -323,6 +293,7 @@ class BaseMixin:
         self._start_glass_bg()
 
     def _glass_shine(self, parent, height=3, bg=None):
+        """Тонкая градиентная «стеклянная» полоса-блик."""
         p = self.p
         base = bg or p.get("SURFACE", p["BG"])
         canvas = tk.Canvas(parent, height=height, highlightthickness=0, bd=0, bg=base)
@@ -600,50 +571,21 @@ class BaseMixin:
 
     def _bind_window_events(self):
         self.bind("<Configure>", self._on_configure)
-        if not IS_WINDOWS:
-            return
         self.bind_all("<Motion>", self._pointer_motion, add="+")
         self.bind_all("<ButtonPress-1>", self._pointer_press, add="+")
         self.bind_all("<B1-Motion>", self._pointer_drag, add="+")
         self.bind_all("<ButtonRelease-1>", self._pointer_release, add="+")
 
     def _minimize(self):
-        if IS_WINDOWS:
-            try:
-                ctypes.windll.user32.ShowWindow(self._hwnd(), SW_MINIMIZE)
-            except Exception:
-                pass
-        else:
-            try:
-                self.iconify()
-            except Exception:
-                pass
+        try:
+            ctypes.windll.user32.ShowWindow(self._hwnd(), SW_MINIMIZE)
+        except Exception:
+            pass
 
     def _close_window(self):
         self.destroy()
 
     def _toggle_maximize(self):
-        if not IS_WINDOWS:
-            if self._maximized:
-                self._maximized = False
-                try:
-                    self.state("normal")
-                except Exception:
-                    pass
-                if self._saved_geometry:
-                    self.geometry(self._saved_geometry)
-            else:
-                self._saved_geometry = self.geometry()
-                self._maximized = True
-                try:
-                    self.state("zoomed")
-                except Exception:
-                    try:
-                        self.attributes("-zoomed", True)
-                    except Exception:
-                        self.geometry(f"{self.winfo_screenwidth()}x{self.winfo_screenheight()}+0+0")
-            self._update_max_button()
-            return
         if self._maximized:
             self._maximized = False
             if self._saved_geometry:
@@ -795,22 +737,20 @@ class BaseMixin:
         tag = ctk.CTkLabel(left, text="by Critica", font=self.font(11, mono=True), text_color=p["MUTED"])
         tag.pack(side="left", padx=(6, 0))
         draggable += [brand, tag]
-        if IS_WINDOWS:
-            for widget in draggable:
-                widget.bind("<ButtonPress-1>", self._on_bar_press)
-                widget.bind("<B1-Motion>", self._on_bar_drag)
-                widget.bind("<ButtonRelease-1>", self._on_bar_release)
-                widget.bind("<Double-Button-1>", lambda _e: self._toggle_maximize())
+        for widget in draggable:
+            widget.bind("<ButtonPress-1>", self._on_bar_press)
+            widget.bind("<B1-Motion>", self._on_bar_drag)
+            widget.bind("<ButtonRelease-1>", self._on_bar_release)
+            widget.bind("<Double-Button-1>", lambda _e: self._toggle_maximize())
         right = ctk.CTkFrame(bar, fg_color="transparent")
         right.pack(side="right", padx=(0, 10), pady=8)
         self._make_lang_theme_controls(right, compact=True).pack(side="left", padx=(0, 10))
-        if IS_WINDOWS:
-            self._min_btn = self._window_button(right, "—", self._minimize)
-            self._min_btn.pack(side="left", padx=(0, 2))
-            self._max_btn = self._window_button(right, "❐" if self._maximized else "□", self._toggle_maximize)
-            self._max_btn.pack(side="left", padx=(0, 2))
-            self._close_btn = self._window_button(right, "✕", self._close_window, close=True)
-            self._close_btn.pack(side="left")
+        self._min_btn = self._window_button(right, "—", self._minimize)
+        self._min_btn.pack(side="left", padx=(0, 2))
+        self._max_btn = self._window_button(right, "❐" if self._maximized else "□", self._toggle_maximize)
+        self._max_btn.pack(side="left", padx=(0, 2))
+        self._close_btn = self._window_button(right, "✕", self._close_window, close=True)
+        self._close_btn.pack(side="left")
         shine = self._glass_shine(bar, height=2, bg=p["BG"])
         shine.place(relx=0, rely=1.0, relwidth=1, anchor="sw")
         self._build_new_year_strip()

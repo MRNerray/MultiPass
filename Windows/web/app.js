@@ -1,12 +1,14 @@
-﻿const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const AVATAR_COLORS = ["#7C5CE0", "#0EA5E9", "#EC4899", "#F59E0B", "#10B981", "#6366F1", "#F43F5E", "#14B8A6"];
 const CATEGORY_IDS = ["other", "work", "personal", "finance", "social", "email", "games", "shopping", "entertainment", "education"];
 const PRESET_IDS = ["strong", "easy", "pin", "passphrase", "custom"];
+const KIND_IDS = ["password", "note", "card", "document", "api", "ssh", "license"];
+const KIND_ICONS = { note: "📝", card: "💳", document: "📄", api: "🔑", ssh: "🔐", license: "📜" };
 
 let api = null;
 const S = {
   title: "MultiPass by Critica",
-  version: "1.2.0",
+  version: "1.2.1",
   lang: "ru",
   langName: "Русский",
   strings: {},
@@ -24,13 +26,19 @@ const S = {
   entries: [],
   selected: null,
   isNew: true,
+  entryType: "password",
   settingsOpen: false,
   settings: {
     auto_lock_minutes: 5,
     clipboard_seconds: 20,
     close_to_tray: true,
     hotkeys_enabled: true,
+    autostart: false,
+    hotkeys: { toggle: "Ctrl+Alt+M", lock: "Ctrl+Alt+L", autotype: "Ctrl+Alt+A", search: "Ctrl+Alt+F" },
+    gen_profiles: [],
   },
+  kind: "password",
+  breachedOnly: false,
   attachments: [],
   currentTotp: "",
   lastActivity: Date.now(),
@@ -240,6 +248,52 @@ function renderTagFilter() {
   sel.value = tags.includes(prev) ? prev : "";
 }
 
+function renderFolderFilter() {
+  const sel = $("folderFilter");
+  if (!sel) return;
+  const prev = sel.value || "";
+  const folders = Array.from(new Set(S.entries.map((e) => String(e.folder || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = `<option value="">${esc(t("filter_all_folders"))}</option>` + folders.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join("");
+  sel.value = folders.includes(prev) ? prev : "";
+  const dl = $("folderDatalist");
+  if (dl) dl.innerHTML = folders.map((f) => `<option value="${esc(f)}"></option>`).join("");
+}
+
+function renderSortOptions() {
+  const sel = $("sortSelect");
+  if (!sel) return;
+  const prev = sel.value || "";
+  const opts = [["", "sort_default"], ["name", "sort_name"], ["updated", "sort_updated"], ["created", "sort_created"], ["category", "sort_category"]];
+  sel.innerHTML = opts.map(([id, key]) => `<option value="${id}">${esc(t(key))}</option>`).join("");
+  sel.value = opts.some(([id]) => id === prev) ? prev : "";
+}
+
+function renderBreachOptions() {
+  const sel = $("breachFilter");
+  if (!sel) return;
+  const prev = sel.value || "";
+  const opts = [["", "filter_breach_all"], ["only", "filter_breach_only"]];
+  sel.innerHTML = opts.map(([id, key]) => `<option value="${id}">${esc(t(key))}</option>`).join("");
+  sel.value = opts.some(([id]) => id === prev) ? prev : "";
+}
+
+function renderKindOptions() {
+  const sel = $("kindSelect");
+  if (!sel) return;
+  const prev = sel.value || "password";
+  sel.innerHTML = KIND_IDS.map((id) => `<option value="${esc(id)}">${esc(t(`kind_${id}`))}</option>`).join("");
+  sel.value = KIND_IDS.includes(prev) ? prev : "password";
+}
+
+function renderGenProfiles() {
+  const sel = $("genProfileSelect");
+  if (!sel) return;
+  const list = (S.settings && S.settings.gen_profiles) || [];
+  const prev = sel.value || "";
+  sel.innerHTML = `<option value="">${esc(t("gen_profile_label"))}</option>` + list.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+  sel.value = list.some((p) => p.name === prev) ? prev : "";
+}
+
 function renderPresetOptions() {
   const sel = $("presetSelect");
   const prev = sel.value || "strong";
@@ -247,6 +301,76 @@ function renderPresetOptions() {
     `<option value="${id}">${esc(t(`preset_${id}`))}</option>`).join("");
   sel.value = PRESET_IDS.includes(prev) ? prev : "strong";
   syncPresetUI(false);
+}
+
+const TEMPLATE_IDS = ["password", "card", "document", "api", "ssh", "license", "wifi", "note"];
+
+function renderTemplateOptions() {
+  const sel = $("templateSelect");
+  if (!sel) return;
+  const prev = sel.value || "password";
+  sel.innerHTML = TEMPLATE_IDS.map((id) => `<option value="${id}">${esc(t(`tpl_${id}`))}</option>`).join("");
+  sel.value = TEMPLATE_IDS.includes(prev) ? prev : "password";
+}
+
+function createFromTemplate() {
+  const kind = $("templateSelect").value || "password";
+  if (kind === "note") { newEntry("note"); return; }
+  if (kind === "wifi") {
+    newEntry("password");
+    $("serviceInput").value = "Wi-Fi";
+    $("categoryInput").value = "other";
+    $("notesInput").value = "SSID:\nПароль Wi-Fi:\nТип безопасности:";
+  } else if (kind === "card") {
+    newEntry("card");
+    $("serviceInput").value = t("tpl_card");
+    $("categoryInput").value = "finance";
+    $("notesInput").value = "Банк:\nНомер карты:\nСрок действия:\nCVC/CVV:\nВладелец:";
+  } else if (kind === "document") {
+    newEntry("document");
+    $("serviceInput").value = t("tpl_document");
+    $("categoryInput").value = "personal";
+    $("notesInput").value = "Документ:\nСерия и номер:\nДата выдачи:\nКем выдан:\nСрок действия:";
+  } else if (kind === "api") {
+    newEntry("api");
+    $("serviceInput").value = t("tpl_api");
+    $("categoryInput").value = "work";
+    $("notesInput").value = "Сервис:\nKey ID / Client ID:\nEndpoint:\nПрава доступа:";
+  } else if (kind === "ssh") {
+    newEntry("ssh");
+    $("serviceInput").value = t("tpl_ssh");
+    $("categoryInput").value = "work";
+    $("notesInput").value = "Хост и порт:\nПользователь:\nПриватный ключ / путь:\nPassphrase:";
+  } else if (kind === "license") {
+    newEntry("license");
+    $("serviceInput").value = t("tpl_license");
+    $("categoryInput").value = "work";
+    $("notesInput").value = "Программа:\nКлюч:\nДата покупки:\nПоддержка:";
+  } else {
+    newEntry(kind);
+  }
+  $("serviceInput").focus();
+}
+
+function renderSyncModeOptions() {
+  const sel = $("syncMode");
+  if (!sel) return;
+  const prev = sel.value || S.settings.sync_mode || "off";
+  const opts = [["off", "sync_off"], ["folder", "sync_folder"], ["webdav", "sync_webdav"]];
+  sel.innerHTML = opts.map(([id, key]) => `<option value="${id}">${esc(t(key))}</option>`).join("");
+  sel.value = opts.some(([id]) => id === prev) ? prev : "off";
+  updateSyncFieldsState();
+}
+
+function updateSyncFieldsState() {
+  const mode = $("syncMode") ? $("syncMode").value : "off";
+  const disabled = mode === "off";
+  if ($("syncPath")) $("syncPath").disabled = disabled;
+  if ($("chooseSyncFolderBtn")) $("chooseSyncFolderBtn").disabled = disabled || mode !== "folder";
+  if ($("syncNowBtn")) $("syncNowBtn").disabled = disabled;
+  const dav = mode === "webdav";
+  if ($("syncUser")) $("syncUser").disabled = !dav;
+  if ($("syncPass")) $("syncPass").disabled = !dav;
 }
 
 function syncPresetUI(resetLength = true) {
@@ -264,6 +388,8 @@ function syncPresetUI(resetLength = true) {
   const editable = ["easy", "pin", "passphrase", "custom"].includes(preset);
   lengthInput.disabled = !editable;
   lengthInput.title = preset === "passphrase" ? t("gen_words") : "";
+  const pass = $("passOptions");
+  if (pass) pass.hidden = preset !== "passphrase";
 }
 
 /* ---------- main ---------- */
@@ -272,6 +398,8 @@ function closeAllModals() {
   $("settingsModal").hidden = true;
   $("auditModal").hidden = true;
   $("historyModal").hidden = true;
+  $("trashModal").hidden = true;
+  $("journalModal").hidden = true;
   $("dialogModal").hidden = true;
   $("confirmModal").hidden = true;
   $("langPopover").hidden = true;
@@ -287,7 +415,13 @@ function openMain(status = "") {
   S.lastActivity = Date.now();
   renderCategoryOptions();
   renderPresetOptions();
+  renderTemplateOptions();
   renderTagFilter();
+  renderFolderFilter();
+  renderSortOptions();
+  renderBreachOptions();
+  renderKindOptions();
+  renderGenProfiles();
   updateMainStrings();
   renderSettings();
   if (S.entries.length) selectEntry(0);
@@ -295,6 +429,7 @@ function openMain(status = "") {
   if (status) setStatus(status, true);
   refreshList();
   updateTotp();
+  checkReminders();
 }
 
 function updateMainStrings() {
@@ -305,7 +440,15 @@ function updateMainStrings() {
   $("serviceSearch").placeholder = t("search_ph");
   renderCategoryOptions();
   renderPresetOptions();
+  renderTemplateOptions();
+  renderSyncModeOptions();
+  fillSettingsUI();
   renderTagFilter();
+  renderFolderFilter();
+  renderSortOptions();
+  renderBreachOptions();
+  renderKindOptions();
+  renderGenProfiles();
   renderAttachments();
   refreshList();
 }
@@ -323,12 +466,15 @@ function entryColor(service) {
   return AVATAR_COLORS[sum % AVATAR_COLORS.length];
 }
 
-function entryMatches(entry, query, category, tag) {
+function entryMatches(entry, query, category, tag, folder = "", breachOnly = false) {
   if (category && (entry.category || "other") !== category) return false;
   if (tag && !(entry.tags || []).some((x) => String(x).toLowerCase() === tag.toLowerCase())) return false;
+  if (folder && String(entry.folder || "") !== folder) return false;
+  if (breachOnly && !(Number(entry.breach || 0) > 0)) return false;
   if (!query) return true;
   const hay = [
-    entry.service || "", entry.login || "", entry.notes || "", (entry.tags || []).join(" "),
+    entry.service || "", entry.login || "", entry.notes || "", entry.folder || "",
+    (entry.tags || []).join(" "),
   ].join(" ").toLowerCase();
   return hay.includes(query);
 }
@@ -339,9 +485,22 @@ function refreshList() {
   const query = ($("searchInput").value || "").trim().toLowerCase();
   const category = $("categoryFilter").value || "";
   const tag = $("tagFilter").value || "";
+  const folder = $("folderFilter") ? ($("folderFilter").value || "") : "";
+  const breachOnly = $("breachFilter") ? $("breachFilter").value === "only" : false;
+  const sort = $("sortSelect") ? ($("sortSelect").value || "") : "";
   const indices = [];
   S.entries.forEach((entry, index) => {
-    if (entryMatches(entry, query, category, tag)) indices.push(index);
+    if (entryMatches(entry, query, category, tag, folder, breachOnly)) indices.push(index);
+  });
+  indices.sort((a, b) => {
+    const ea = S.entries[a], eb = S.entries[b];
+    if (sort === "name") return String(ea.service || "").localeCompare(String(eb.service || ""));
+    if (sort === "updated") return Number(eb.updated || 0) - Number(ea.updated || 0);
+    if (sort === "created") return Number(eb.created || 0) - Number(ea.created || 0);
+    if (sort === "category") return String(ea.category || "").localeCompare(String(eb.category || "")) || String(ea.service || "").localeCompare(String(eb.service || ""));
+    if (Boolean(ea.pinned) !== Boolean(eb.pinned)) return ea.pinned ? -1 : 1;
+    if (Boolean(ea.favorite) !== Boolean(eb.favorite)) return ea.favorite ? -1 : 1;
+    return String(ea.service || "").localeCompare(String(eb.service || ""));
   });
   $("entriesCount").textContent = t("entries_count", { n: S.entries.length });
   if (!indices.length) {
@@ -354,14 +513,19 @@ function refreshList() {
     const login = entry.login || "";
     const selected = !S.isNew && S.selected === index;
     const color = entryColor(service);
-    const initial = (service.trim()[0] || "?").toUpperCase();
+    const isNote = entry.type === "note";
+    const kindIcon = KIND_ICONS[entry.type || "password"] || (entry.type === "password" || !entry.type ? (service.trim()[0] || "?").toUpperCase() : "🔑");
+    const initial = kindIcon;
     const tags = (entry.tags || []).slice(0, 2).map((x) => `<span class="mini-tag">${esc(x)}</span>`).join("");
+    const folderChip = entry.folder ? `<span class="mini-tag folder-tag">📁 ${esc(entry.folder)}</span>` : "";
+    const breachChip = Number(entry.breach || 0) > 0 ? `<span class="mini-tag bad">⚠</span>` : "";
+    const marks = `${entry.pinned ? "📌 " : ""}${entry.favorite ? "★ " : ""}`;
     return `<button class="entry-row${selected ? " selected" : ""}" data-index="${index}" type="button">
       <span class="avatar" style="background:${color}">${esc(initial)}</span>
       <span class="entry-info">
-        <span class="entry-service">${esc(service)}</span>
-        <span class="entry-login">${esc(login || t("no_login"))}</span>
-        ${tags ? `<span class="mini-tags">${tags}</span>` : ""}
+        <span class="entry-service">${marks}${esc(service)}</span>
+        <span class="entry-login">${esc(isNote ? t("tpl_note") : (login || t("no_login")))}</span>
+        ${tags || folderChip || breachChip ? `<span class="mini-tags">${tags}${folderChip}${breachChip}</span>` : ""}
       </span>
     </button>`;
   }).join("");
@@ -375,19 +539,28 @@ function selectEntry(index) {
   S.selected = index;
   S.isNew = false;
   const entry = S.entries[index];
+  S.kind = KIND_IDS.includes(entry.type) ? entry.type : "password";
+  S.entryType = S.kind === "note" ? "note" : "password";
+  $("kindSelect").value = S.kind;
   $("serviceInput").value = entry.service || "";
   $("loginInput").value = entry.login || "";
   $("passwordInput").value = entry.password || "";
+  $("urlInput").value = entry.url || "";
+  $("folderInput").value = entry.folder || "";
   $("categoryInput").value = entry.category || "other";
   $("tagsInput").value = (entry.tags || []).join(", ");
   $("totpInput").value = entry.totp || "";
   $("notesInput").value = entry.notes || "";
+  $("favoriteInput").checked = !!entry.favorite;
+  $("pinnedInput").checked = !!entry.pinned;
   S.attachments = (entry.attachments || []).map((a) => ({ ...a }));
   $("showPwd").checked = false;
   $("passwordInput").type = "password";
-  $("editorTitle").textContent = t("editor_title");
+  $("editorTitle").textContent = S.entryType === "note" ? t("note_editor_title") : t("editor_title");
+  $("editorBody").classList.toggle("note-mode", S.entryType === "note");
   $("deleteBtn").disabled = false;
-  $("historyBtn").disabled = false;
+  $("historyBtn").disabled = S.entryType === "note";
+  $("autotypeBtn").disabled = S.entryType === "note";
   setStatus("");
   updateStrength(entry.password || "");
   renderAttachments();
@@ -396,23 +569,32 @@ function selectEntry(index) {
   S.lastActivity = Date.now();
 }
 
-function newEntry() {
+function newEntry(kind = "password") {
+  if (typeof kind !== "string" || !KIND_IDS.includes(kind)) kind = "password";
   S.selected = null;
   S.isNew = true;
+  S.kind = kind;
+  S.entryType = kind === "note" ? "note" : "password";
+  if ($("kindSelect")) $("kindSelect").value = kind;
   $("serviceInput").value = "";
   $("loginInput").value = "";
   $("passwordInput").value = "";
+  $("urlInput").value = "";
+  if ($("folderInput")) $("folderInput").value = "";
   $("categoryInput").value = "other";
   $("tagsInput").value = "";
   $("totpInput").value = "";
   $("notesInput").value = "";
+  $("favoriteInput").checked = false;
+  $("pinnedInput").checked = false;
   S.attachments = [];
   S.currentTotp = "";
   $("totpCode").textContent = "—";
   $("showPwd").checked = false;
   $("passwordInput").type = "password";
   $("lengthInput").value = "16";
-  $("editorTitle").textContent = t("editor_new");
+  $("editorTitle").textContent = S.entryType === "note" ? t("note_new_title") : t("editor_new");
+  $("editorBody").classList.toggle("note-mode", S.entryType === "note");
   $("deleteBtn").disabled = true;
   $("historyBtn").disabled = true;
   setStatus("");
@@ -455,6 +637,9 @@ async function generatePassword() {
     preset,
     length: parseInt(lengthRaw, 10) || 16,
     words: parseInt(lengthRaw, 10) || 4,
+    separator: $("genSeparator") ? $("genSeparator").value : "-",
+    capitalize: $("genCapitalize") ? $("genCapitalize").checked : false,
+    digits_tail: $("genDigitsTail") ? $("genDigitsTail").checked : false,
     upper: $("genUpper").checked,
     lower: $("genLower").checked,
     digits: $("genDigits").checked,
@@ -604,16 +789,27 @@ async function saveAttachment(index) {
 /* ---------- save / delete / auto-type ---------- */
 
 async function saveEntry() {
+  const isNote = S.entryType === "note";
+  if (isNote && !$("serviceInput").value.trim() && !$("notesInput").value.trim()) {
+    setStatus(t("status_note_empty"), false);
+    return;
+  }
   const tags = ($("tagsInput").value || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const kindValue = $("kindSelect") ? ($("kindSelect").value || S.kind || "password") : (S.kind || "password");
   const payload = {
+    type: kindValue,
     service: $("serviceInput").value,
     login: $("loginInput").value,
     password: $("passwordInput").value,
+    url: $("urlInput").value,
+    folder: $("folderInput") ? $("folderInput").value : "",
     category: $("categoryInput").value || "other",
     tags,
     totp: $("totpInput").value,
     notes: $("notesInput").value,
     attachments: S.attachments,
+    favorite: $("favoriteInput").checked,
+    pinned: $("pinnedInput").checked,
     is_new: S.isNew,
     index: S.selected,
   };
@@ -624,16 +820,23 @@ async function saveEntry() {
     S.selected = res.index;
     S.isNew = false;
     const saved = S.entries[S.selected];
-    S.attachments = (saved.attachments || []).map((a) => ({ ...a }));
+    S.kind = saved && KIND_IDS.includes(saved.type) ? saved.type : "password";
+    S.entryType = S.kind === "note" ? "note" : "password";
+    if ($("kindSelect")) $("kindSelect").value = S.kind;
+    S.attachments = (saved && saved.attachments || []).map((a) => ({ ...a }));
     $("searchInput").value = "";
-    $("editorTitle").textContent = t("editor_title");
+    $("editorTitle").textContent = S.entryType === "note" ? t("note_editor_title") : t("editor_title");
+    $("editorBody").classList.toggle("note-mode", S.entryType === "note");
     $("deleteBtn").disabled = false;
-    $("historyBtn").disabled = false;
+    $("historyBtn").disabled = S.entryType === "note";
+    $("autotypeBtn").disabled = S.entryType === "note";
     renderTagFilter();
+    renderFolderFilter();
     renderAttachments();
     refreshList();
     setStatus(res.status, true);
     S.lastActivity = Date.now();
+    checkReminders();
   } catch (err) { setStatus(String(err), false); }
 }
 
@@ -654,7 +857,9 @@ function deleteEntry() {
       const res = await api.delete_entry(S.selected);
       if (res.error) { setStatus(res.error, false); return; }
       S.entries = res.entries;
+      if (res.trash) S.trash = res.trash;
       renderTagFilter();
+      renderFolderFilter();
       if (S.entries.length) selectEntry(res.index ?? 0);
       else newEntry();
       setStatus(res.status, true);
@@ -721,6 +926,7 @@ function renderAudit(res) {
         else if (code === "reused") parts.push(t("audit_issue_reused", { n: issue.reuse_count || 2 }));
         else if (code === "old") parts.push(t("audit_issue_old", { days: issue.days || 180 }));
         else if (code === "short") parts.push(t("audit_issue_short"));
+        else if (code === "breach") parts.push(t("audit_issue_breached", { n: issue.breach_count || 1 }));
       });
       return `<button class="audit-issue" data-index="${issue.index}" type="button">
         <span class="audit-issue-name">${esc(issue.service)}<small>${esc(issue.login || "")}</small></span>
@@ -768,6 +974,252 @@ function openHistory() {
     });
   }
   $("historyModal").hidden = false;
+}
+
+/* ---------- trash, journal, profiles, report, kit, backups ---------- */
+
+function fmtDate(ts) {
+  try { return new Date(Number(ts) * 1000).toLocaleString(S.lang || undefined); } catch (_) { return ""; }
+}
+
+async function openTrash() {
+  if (S.screen !== "main") return;
+  $("trashModal").hidden = false;
+  await refreshTrash();
+}
+
+function renderTrash(list) {
+  const box = $("trashList");
+  if (!box) return;
+  if (!list || !list.length) {
+    box.innerHTML = `<div class="empty-list">${esc(t("trash_empty"))}</div>`;
+    if ($("trashEmptyBtn")) $("trashEmptyBtn").disabled = true;
+    return;
+  }
+  if ($("trashEmptyBtn")) $("trashEmptyBtn").disabled = false;
+  box.innerHTML = list.map((item) => `<div class="history-row">
+      <div class="history-info">
+        <code class="history-pwd">${esc(item.service || "—")}</code>
+        <span class="history-at">${esc(item.login || "")}${item.deleted_at ? " · " + esc(t("trash_deleted_at", { date: fmtDate(item.deleted_at) })) : ""}</span>
+      </div>
+      <div class="row-actions">
+        <button class="glass-btn small" type="button" data-trash-restore="${item.index}">${esc(t("trash_restore"))}</button>
+        <button class="glass-btn small danger" type="button" data-trash-purge="${item.index}">${esc(t("trash_purge"))}</button>
+      </div>
+    </div>`).join("");
+  box.querySelectorAll("[data-trash-restore]").forEach((btn) => btn.addEventListener("click", () => restoreTrash(Number(btn.dataset.trashRestore))));
+  box.querySelectorAll("[data-trash-purge]").forEach((btn) => btn.addEventListener("click", () => purgeTrash(Number(btn.dataset.trashPurge))));
+}
+
+async function refreshTrash() {
+  try {
+    const res = await api.trash_list();
+    S.trash = Array.isArray(res) ? res : [];
+    renderTrash(S.trash);
+  } catch (err) { $("trashList").innerHTML = `<p class="error">${esc(String(err))}</p>`; }
+}
+
+async function restoreTrash(index) {
+  try {
+    const res = await api.restore_trash(index);
+    if (res.error) { toast(res.error); return; }
+    S.entries = res.entries || S.entries;
+    S.trash = res.trash || [];
+    renderTrash(S.trash);
+    renderTagFilter(); renderFolderFilter(); refreshList();
+    toast(res.status);
+  } catch (err) { toast(String(err)); }
+}
+
+async function purgeTrash(index) {
+  try {
+    const res = await api.purge_trash(index);
+    if (res.error) { toast(res.error); return; }
+    S.trash = res.trash || [];
+    renderTrash(S.trash);
+    toast(res.status);
+  } catch (err) { toast(String(err)); }
+}
+
+function emptyTrash() {
+  if (!S.trash || !S.trash.length) return;
+  askConfirm(t("confirm_trash_empty_title"), t("confirm_trash_empty_text"), async () => {
+    try {
+      const res = await api.empty_trash();
+      if (res.error) { toast(res.error); return; }
+      S.trash = [];
+      renderTrash([]);
+      toast(res.status);
+    } catch (err) { toast(String(err)); }
+  });
+}
+
+async function openJournal() {
+  if (S.screen !== "main") return;
+  $("journalModal").hidden = false;
+  await refreshJournal();
+}
+
+function renderJournal(events) {
+  const box = $("journalList");
+  if (!box) return;
+  if (!events || !events.length) {
+    box.innerHTML = `<div class="empty-list">${esc(t("journal_empty"))}</div>`;
+    return;
+  }
+  box.innerHTML = events.map((ev) => {
+    const key = "jr_" + String(ev.kind || "");
+    let label = t(key);
+    if (label === key) label = String(ev.kind || "");
+    const detail = ev.text ? ` · ${ev.text}` : "";
+    return `<div class="journal-row">
+      <span class="journal-kind${ev.kind === "login_fail" ? " bad" : ""}">${esc(label)}${esc(detail)}</span>
+      <span class="history-at">${esc(fmtDate(ev.at))}</span>
+    </div>`;
+  }).join("");
+}
+
+async function refreshJournal() {
+  try {
+    const res = await api.journal(200);
+    renderJournal((res && res.events) || []);
+  } catch (err) { $("journalList").innerHTML = `<p class="error">${esc(String(err))}</p>`; }
+}
+
+async function clearJournal() {
+  try {
+    const res = await api.clear_journal();
+    if (!res || res.error) { toast((res && res.error) || "error"); return; }
+    renderJournal([]);
+    toast(res.status);
+  } catch (err) { toast(String(err)); }
+}
+
+function generatorOptions() {
+  return {
+    preset: $("presetSelect").value || "strong",
+    length: parseInt($("lengthInput").value, 10) || 16,
+    words: parseInt($("lengthInput").value, 10) || 4,
+    separator: $("genSeparator") ? ($("genSeparator").value || "-") : "-",
+    capitalize: $("genCapitalize") ? $("genCapitalize").checked : false,
+    digits_tail: $("genDigitsTail") ? $("genDigitsTail").checked : false,
+    upper: $("genUpper").checked,
+    lower: $("genLower").checked,
+    digits: $("genDigits").checked,
+    symbols: $("genSymbols").checked,
+    exclude_similar: $("genNoSimilar").checked,
+  };
+}
+
+function applyGenProfile() {
+  const name = $("genProfileSelect").value || "";
+  const list = (S.settings && S.settings.gen_profiles) || [];
+  const p = list.find((x) => x.name === name);
+  if (!p) return;
+  $("presetSelect").value = PRESET_IDS.includes(p.preset) ? p.preset : "strong";
+  $("lengthInput").value = p.preset === "passphrase" ? String(p.words || 4) : String(p.length || 16);
+  $("genUpper").checked = p.upper !== false;
+  $("genLower").checked = p.lower !== false;
+  $("genDigits").checked = p.digits !== false;
+  $("genSymbols").checked = p.symbols !== false;
+  $("genNoSimilar").checked = !!p.exclude_similar;
+  if ($("genSeparator")) $("genSeparator").value = p.separator || "-";
+  if ($("genCapitalize")) $("genCapitalize").checked = !!p.capitalize;
+  if ($("genDigitsTail")) $("genDigitsTail").checked = !!p.digits_tail;
+  syncPresetUI(false);
+}
+
+function saveGenProfile() {
+  openDialog({
+    title: t("gen_profile_save"), sub: t("gen_profile_label"),
+    fields: [{ label: t("gen_profile_name_label"), type: "text" }],
+    submit: async (v) => {
+      const name = (v[0] || "").trim();
+      const res = await api.save_gen_profile(name, generatorOptions());
+      if (res.error) return res;
+      S.settings.gen_profiles = res.gen_profiles || [];
+      renderGenProfiles();
+      if ($("genProfileSelect")) $("genProfileSelect").value = name;
+      toast(res.status);
+      return res;
+    },
+  });
+}
+
+async function deleteGenProfile() {
+  const name = $("genProfileSelect") ? ($("genProfileSelect").value || "") : "";
+  if (!name) return;
+  try {
+    const res = await api.delete_gen_profile(name);
+    if (!res || res.error) { toast((res && res.error) || "error"); return; }
+    S.settings.gen_profiles = res.gen_profiles || [];
+    renderGenProfiles();
+    toast(res.status);
+  } catch (err) { toast(String(err)); }
+}
+
+async function importManagersFlow() {
+  try {
+    const path = await api.choose_import_file();
+    if (!path) return;
+    const res = await api.import_manager(path);
+    if (!res || res.error) { toast((res && res.error) || "error"); return; }
+    S.entries = res.entries || S.entries;
+    renderTagFilter(); renderFolderFilter(); refreshList();
+    toast(res.status || "OK");
+  } catch (err) { toast(String(err)); }
+}
+
+async function exportAuditReport() {
+  try {
+    const path = await api.choose_report_path();
+    if (!path) return;
+    const res = await api.export_audit_report(path);
+    if (!res || res.error) { toast((res && res.error) || "error"); return; }
+    toast(res.status || "OK");
+  } catch (err) { toast(String(err)); }
+}
+
+async function exportEmergencyKit() {
+  try {
+    const path = await api.choose_kit_path();
+    if (!path) return;
+    const res = await api.export_emergency_kit(path);
+    if (!res || res.error) { toast((res && res.error) || "error"); return; }
+    toast(res.status || "OK");
+  } catch (err) { toast(String(err)); }
+}
+
+async function loadBackups() {
+  const box = $("backupsList");
+  if (!box) return;
+  try {
+    const res = await api.backups_list();
+    const list = (res && res.backups) || [];
+    if (!list.length) { box.innerHTML = `<div class="empty-list">${esc(t("backups_empty"))}</div>`; return; }
+    box.innerHTML = list.map((b) => `<div class="history-row">
+        <div class="history-info">
+          <code class="history-pwd">${esc(b.name)}</code>
+          <span class="history-at">${esc(fmtDate(b.mtime))}</span>
+        </div>
+        <button class="glass-btn small" type="button" data-backup="${esc(b.name)}">${esc(t("btn_restore"))}</button>
+      </div>`).join("");
+    box.querySelectorAll("[data-backup]").forEach((btn) => btn.addEventListener("click", () => restoreBackup(btn.dataset.backup)));
+  } catch (_) { box.innerHTML = ""; }
+}
+
+function restoreBackup(name) {
+  askConfirm(t("btn_restore"), name, async () => {
+    try {
+      const res = await api.restore_backup(name);
+      if (res.error) { toast(res.error); return; }
+      S.entries = res.entries || [];
+      S.trash = res.trash || [];
+      renderTagFilter(); renderFolderFilter(); refreshList();
+      if (S.entries.length) selectEntry(0); else newEntry();
+      toast(res.status);
+    } catch (err) { toast(String(err)); }
+  });
 }
 
 /* ---------- language popover ---------- */
@@ -883,11 +1335,30 @@ function renderSettings() {
 }
 
 function fillSettingsUI() {
+  if (!$("setAutoLock")) return;
   S.fillingSettings = true;
   $("setAutoLock").value = S.settings.auto_lock_minutes ?? 5;
   $("setClipboard").value = S.settings.clipboard_seconds ?? 20;
+  $("setReminders").value = S.settings.password_reminder_days ?? 90;
   $("setTray").checked = S.settings.close_to_tray !== false;
   $("setHotkeys").checked = S.settings.hotkeys_enabled !== false;
+  if ($("setAutostart")) $("setAutostart").checked = !!S.settings.autostart;
+  const hk = S.settings.hotkeys || {};
+  if ($("hkToggle")) $("hkToggle").value = hk.toggle || "Ctrl+Alt+M";
+  if ($("hkLock")) $("hkLock").value = hk.lock || "Ctrl+Alt+L";
+  if ($("hkAutotype")) $("hkAutotype").value = hk.autotype || "Ctrl+Alt+A";
+  if ($("hkSearch")) $("hkSearch").value = hk.search || "Ctrl+Alt+F";
+  renderGenProfiles();
+  loadBackups();
+  if ($("syncMode")) {
+    renderSyncModeOptions();
+    $("syncMode").value = S.settings.sync_mode || "off";
+    $("syncPath").value = S.settings.sync_path || "";
+    $("syncUser").value = S.settings.sync_user || "";
+    $("syncPass").value = S.settings.sync_password || "";
+    $("syncAuto").checked = !!S.settings.sync_auto;
+    updateSyncFieldsState();
+  }
   S.fillingSettings = false;
 }
 
@@ -896,8 +1367,21 @@ async function saveSettingsFromUI() {
   const payload = {
     auto_lock_minutes: Math.max(0, Math.min(120, parseInt($("setAutoLock").value, 10) || 0)),
     clipboard_seconds: Math.max(0, Math.min(120, parseInt($("setClipboard").value, 10) || 0)),
+    password_reminder_days: Math.max(0, Math.min(3650, parseInt($("setReminders").value, 10) || 0)),
     close_to_tray: $("setTray").checked,
     hotkeys_enabled: $("setHotkeys").checked,
+    autostart: $("setAutostart") ? $("setAutostart").checked : false,
+    hotkeys: {
+      toggle: $("hkToggle") ? $("hkToggle").value.trim() : ((S.settings.hotkeys && S.settings.hotkeys.toggle) || "Ctrl+Alt+M"),
+      lock: $("hkLock") ? $("hkLock").value.trim() : ((S.settings.hotkeys && S.settings.hotkeys.lock) || "Ctrl+Alt+L"),
+      autotype: $("hkAutotype") ? $("hkAutotype").value.trim() : ((S.settings.hotkeys && S.settings.hotkeys.autotype) || "Ctrl+Alt+A"),
+      search: $("hkSearch") ? $("hkSearch").value.trim() : ((S.settings.hotkeys && S.settings.hotkeys.search) || "Ctrl+Alt+F"),
+    },
+    sync_mode: $("syncMode") ? $("syncMode").value : "off",
+    sync_path: $("syncPath") ? $("syncPath").value.trim() : "",
+    sync_user: $("syncUser") ? $("syncUser").value.trim() : "",
+    sync_password: $("syncPass") ? $("syncPass").value : "",
+    sync_auto: $("syncAuto") ? $("syncAuto").checked : false,
   };
   try {
     const res = await api.update_settings(payload);
@@ -906,7 +1390,97 @@ async function saveSettingsFromUI() {
       fillSettingsUI();
       S.lastActivity = Date.now();
       toast(res.status || t("status_settings_saved"));
+    } else if (res && res.error) {
+      toast(res.error);
     }
+  } catch (err) { toast(String(err)); }
+}
+
+async function chooseSyncFolder() {
+  try {
+    const path = await api.choose_sync_folder();
+    if (!path) return;
+    $("syncPath").value = path;
+    $("syncMode").value = "folder";
+    updateSyncFieldsState();
+    await saveSettingsFromUI();
+  } catch (err) { toast(String(err)); }
+}
+
+async function syncNow() {
+  try {
+    const res = await api.sync_now();
+    if (!res || res.error) {
+      const msg = (res && res.error) || "error";
+      toast(t("sync_error", { err: msg }));
+      return;
+    }
+    if (res.entries) {
+      S.entries = res.entries;
+      renderTagFilter();
+      if (S.entries.length) selectEntry(S.selected !== null ? Math.min(S.selected, S.entries.length - 1) : 0);
+      else newEntry();
+      refreshList();
+    }
+    toast(t("sync_done", { action: res.status || res.action || "" }));
+  } catch (err) { toast(String(err)); }
+}
+
+async function importCsvFlow() {
+  try {
+    const path = await api.choose_csv_path();
+    if (!path) return;
+    const res = await api.import_csv(path);
+    if (!res || res.error) { toast((res && res.error) || "error"); return; }
+    S.entries = res.entries || S.entries;
+    renderTagFilter();
+    refreshList();
+    toast(res.status || "OK");
+  } catch (err) { toast(String(err)); }
+}
+
+async function checkReminders() {
+  if (S.screen !== "main") return;
+  try {
+    const list = await api.reminders();
+    if (Array.isArray(list) && list.length) {
+      toast(t("reminders_toast", { n: list.length }));
+      setStatus(t("reminders_toast", { n: list.length }), true);
+    }
+  } catch (_) {}
+}
+
+async function checkBreaches() {
+  const btn = $("breachBtn"), out = $("breachResult");
+  if (btn) btn.disabled = true;
+  if (out) out.textContent = t("breach_checking");
+  try {
+    const res = await api.breach_check();
+    if (res && res.error) {
+      if (out) out.textContent = t("breach_error", { err: res.error });
+      return;
+    }
+    if (out) out.textContent = t("breach_result", { checked: res.checked, breached: res.breached });
+    if (res.issues && res.issues.length) {
+      const extra = document.createElement("div");
+      extra.className = "breach-issues";
+      extra.innerHTML = res.issues.map((it) => `<div class="breach-issue"><b>${esc(it.service)}</b> <span>${esc(it.login || "")}</span> <span class="mini-tag bad">${esc(t("audit_issue_breached", { n: it.count }))}</span></div>`).join("");
+      const auditBody = $("auditBody");
+      if (auditBody) auditBody.prepend(extra);
+    }
+  } catch (err) {
+    if (out) out.textContent = t("breach_error", { err: String(err) });
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function openUrl() {
+  const url = ($("urlInput").value || "").trim();
+  if (!url) return;
+  try {
+    const res = await api.open_url(url);
+    if (res && res.error) toast(res.error);
   } catch (err) { toast(String(err)); }
 }
 
@@ -1057,11 +1631,22 @@ function markActivity() {
   if (S.screen === "main") S.lastActivity = Date.now();
 }
 
-function checkAutoLock() {
-  if (S.screen !== "main") return;
+let autoLockBusy = false;
+async function checkAutoLock() {
+  if (S.screen !== "main" || autoLockBusy) return;
   const minutes = Number(S.settings.auto_lock_minutes || 0);
-  if (minutes > 0 && Date.now() - S.lastActivity > minutes * 60000) {
-    lockApp(true);
+  if (minutes <= 0) return;
+  const localIdle = (Date.now() - S.lastActivity) / 1000;
+  let systemIdle = 0;
+  if (localIdle <= minutes * 60) {
+    autoLockBusy = true;
+    try { systemIdle = Number(await api.system_idle_seconds() || 0); } catch (_) { systemIdle = 0; }
+    autoLockBusy = false;
+  }
+  if (localIdle > minutes * 60 || systemIdle > minutes * 60) {
+    autoLockBusy = true;
+    await lockApp(true);
+    autoLockBusy = false;
   }
 }
 
@@ -1074,6 +1659,11 @@ window.__externalAction = async function (action) {
     showAuth("login");
   } else if (action === "autotype") {
     if (S.screen === "main") await autoTypeEntry();
+  } else if (action === "search") {
+    if (S.screen === "main") {
+      const input = $("searchInput");
+      if (input) { input.focus(); input.select(); }
+    }
   }
 };
 
@@ -1099,8 +1689,30 @@ function bindEvents() {
   $("exportBtn").addEventListener("click", exportVault);
   $("importBtn").addEventListener("click", importVault);
 
+  $("journalBtn").addEventListener("click", openJournal);
+  $("trashBtn").addEventListener("click", openTrash);
+  $("journalClose").addEventListener("click", () => { $("journalModal").hidden = true; });
+  $("trashClose").addEventListener("click", () => { $("trashModal").hidden = true; });
+  $("journalClearBtn").addEventListener("click", clearJournal);
+  $("trashEmptyBtn").addEventListener("click", emptyTrash);
+  $("reportBtn").addEventListener("click", exportAuditReport);
+  $("importOtherBtn").addEventListener("click", importManagersFlow);
+  $("emergencyKitBtn").addEventListener("click", exportEmergencyKit);
+  $("genProfileSelect").addEventListener("change", applyGenProfile);
+  $("genProfileSaveBtn").addEventListener("click", saveGenProfile);
+  $("genProfileDeleteBtn").addEventListener("click", deleteGenProfile);
+  $("auditModal").addEventListener("click", (e) => { if (e.target.id === "auditModal") $("auditModal").hidden = true; });
+  $("journalModal").addEventListener("click", (e) => { if (e.target.id === "journalModal") $("journalModal").hidden = true; });
+  $("trashModal").addEventListener("click", (e) => { if (e.target.id === "trashModal") $("trashModal").hidden = true; });
   $("auditBtn").addEventListener("click", openAudit);
-  $("auditClose").addEventListener("click", () => { $("auditModal").hidden = true; });
+  $("auditClose").addEventListener("click", () => { $("auditModal").hidden = true; $("breachResult").textContent = ""; });
+  $("breachBtn").addEventListener("click", checkBreaches);
+  $("templateCreateBtn").addEventListener("click", createFromTemplate);
+  $("openUrlBtn").addEventListener("click", openUrl);
+  $("chooseSyncFolderBtn").addEventListener("click", chooseSyncFolder);
+  $("syncNowBtn").addEventListener("click", syncNow);
+  $("importCsvBtn").addEventListener("click", importCsvFlow);
+  $("syncMode").addEventListener("change", () => { updateSyncFieldsState(); saveSettingsFromUI(); });
   $("historyClose").addEventListener("click", () => { $("historyModal").hidden = true; });
   $("auditModal").addEventListener("click", (e) => { if (e.target.id === "auditModal") $("auditModal").hidden = true; });
   $("historyModal").addEventListener("click", (e) => { if (e.target.id === "historyModal") $("historyModal").hidden = true; });
@@ -1108,7 +1720,10 @@ function bindEvents() {
   $("searchInput").addEventListener("input", refreshList);
   $("categoryFilter").addEventListener("change", refreshList);
   $("tagFilter").addEventListener("change", refreshList);
-  $("newBtn").addEventListener("click", newEntry);
+  if ($("folderFilter")) $("folderFilter").addEventListener("change", refreshList);
+  if ($("breachFilter")) $("breachFilter").addEventListener("change", refreshList);
+  if ($("sortSelect")) $("sortSelect").addEventListener("change", refreshList);
+  $("newBtn").addEventListener("click", () => newEntry());
   $("saveBtn").addEventListener("click", saveEntry);
   $("deleteBtn").addEventListener("click", deleteEntry);
   $("generateBtn").addEventListener("click", generatePassword);
@@ -1124,8 +1739,8 @@ function bindEvents() {
   });
   $("passwordInput").addEventListener("input", (e) => updateStrength(e.target.value));
 
-  ["setAutoLock", "setClipboard", "setTray", "setHotkeys"].forEach((id) => {
-    $(id).addEventListener("change", saveSettingsFromUI);
+  ["setAutoLock", "setClipboard", "setReminders", "setTray", "setHotkeys", "setAutostart", "hkToggle", "hkLock", "hkAutotype", "hkSearch", "syncPath", "syncUser", "syncPass", "syncAuto"].forEach((id) => {
+    if ($(id)) $(id).addEventListener("change", saveSettingsFromUI);
   });
 
   $("serviceToggle").addEventListener("click", (e) => {
@@ -1159,6 +1774,8 @@ function bindEvents() {
       $("confirmModal").hidden = true;
       $("auditModal").hidden = true;
       $("historyModal").hidden = true;
+      $("trashModal").hidden = true;
+      $("journalModal").hidden = true;
       if (S.settingsOpen) closeSettings();
       return;
     }
@@ -1190,7 +1807,12 @@ async function init() {
   S.themes = boot.themes;
   S.services = boot.services;
   S.categories = boot.categories || CATEGORY_IDS;
-  S.settings = boot.settings || S.settings;
+  S.settings = Object.assign({
+    auto_lock_minutes: 5, clipboard_seconds: 20, close_to_tray: true, hotkeys_enabled: true,
+    autostart: false,
+    hotkeys: { toggle: "Ctrl+Alt+M", lock: "Ctrl+Alt+L", autotype: "Ctrl+Alt+A", search: "Ctrl+Alt+F" },
+    gen_profiles: [],
+  }, boot.settings || {});
   S.theme = boot.theme;
   S.new_year = boot.new_year;
   S.user_name = boot.user_name;
@@ -1202,6 +1824,8 @@ async function init() {
   renderNewYear();
   renderCategoryOptions();
   renderPresetOptions();
+  renderTemplateOptions();
+  renderSyncModeOptions();
   fillSettingsUI();
   document.documentElement.dir = ["ar", "he", "fa", "ur"].includes(S.lang) ? "rtl" : "ltr";
   if (!S.user_name) showAuth("name");

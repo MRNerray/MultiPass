@@ -1,7 +1,4 @@
-﻿import os
-import sys
-
-import customtkinter as ctk
+﻿import customtkinter as ctk
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 DARK = {
@@ -186,34 +183,7 @@ OCEAN = {
     "TRACK": "#D3E3EE",
 }
 
-LINUX = {
-    "BG": "#181818",
-    "SURFACE": "#242424",
-    "SURFACE_HI": "#303030",
-    "INPUT": "#2A2A2A",
-    "BORDER": "#3D3D3D",
-    "BORDER_HI": "#585858",
-    "TEXT": "#FFFFFF",
-    "MUTED": "#A8A8A8",
-    "ACCENT": "#E95420",
-    "ACCENT_HOVER": "#C3411A",
-    "ACCENT_LIGHT": "#FF8A5C",
-    "ACCENT_SOFT": "#3B2218",
-    "ACCENT_SOFT_HOVER": "#4B2B1E",
-    "ACCENT_EDGE": "#7A3B24",
-    "ON_ACCENT": "#FFFFFF",
-    "CYAN": "#33C3F0",
-    "SUCCESS": "#8AE234",
-    "ERROR": "#FF6B6B",
-    "WARN": "#F9C440",
-    "DANGER_BG": "#3A1F1F",
-    "DANGER_HOVER": "#4D2727",
-    "DANGER_BORDER": "#7A3535",
-    "TRACK": "#333333",
-}
-
 PALETTES = {
-    "linux": LINUX,
     "dark": DARK,
     "midnight": MIDNIGHT,
     "forest": FOREST,
@@ -222,9 +192,8 @@ PALETTES = {
     "sand": SAND,
     "ocean": OCEAN,
 }
-THEME_ORDER = ["linux", "dark", "midnight", "forest", "sunset", "light", "sand", "ocean"]
+THEME_ORDER = ["dark", "midnight", "forest", "sunset", "light", "sand", "ocean"]
 THEME_NAMES = {
-    "linux": "Linux",
     "dark": "Liquid Glass",
     "midnight": "Midnight",
     "forest": "Forest",
@@ -234,16 +203,11 @@ THEME_NAMES = {
     "ocean": "Ocean",
 }
 THEME_BASE = {
-    "linux": "dark",
     "dark": "dark", "midnight": "dark", "forest": "dark", "sunset": "dark",
     "light": "light", "sand": "light", "ocean": "light",
 }
-if sys.platform.startswith("linux"):
-    SANS = "DejaVu Sans"
-    MONO = "DejaVu Sans Mono"
-else:
-    SANS = "Segoe UI"
-    MONO = "Consolas"
+SANS = "Segoe UI"
+MONO = "Consolas"
 AVATAR_COLORS = ["#7C5CE0", "#0EA5E9", "#EC4899", "#F59E0B", "#10B981", "#6366F1", "#F43F5E", "#14B8A6"]
 
 

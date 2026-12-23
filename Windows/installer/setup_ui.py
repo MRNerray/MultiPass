@@ -115,7 +115,7 @@ class SetupApp(ctk.CTk):
         ctk.CTkLabel(side, text=self.tr("side_subtitle"), font=font(13), text_color=p["MUTED"], justify="left", wraplength=196).place(x=30, y=132)
         self._steps_host = ctk.CTkFrame(side, fg_color="transparent")
         self._steps_host.place(x=30, y=224)
-        ctk.CTkLabel(side, text="MultiPass 1.2", font=font(11, mono=True), text_color=p["MUTED"]).place(x=30, y=520)
+        ctk.CTkLabel(side, text="MultiPass 1.2.1", font=font(11, mono=True), text_color=p["MUTED"]).place(x=30, y=520)
         ctk.CTkLabel(side, text="© Critica", font=font(11, mono=True), text_color=p["MUTED"]).place(x=30, y=544)
 
     def _build_topbar(self):

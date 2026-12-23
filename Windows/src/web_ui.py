@@ -1,33 +1,51 @@
 import base64
 import copy
+import hashlib
 import mimetypes
 import os
 import secrets
+import threading
 import time
+import urllib.request
+import webbrowser
 
 import webview
 
 import audit_tool
+import autostart
 import brand
 import clipboard_tool
 import theme
 import totp_tool
 import vault_core
-from desktop_integration import DesktopIntegration, type_sequence
+from desktop_integration import (
+    DesktopIntegration,
+    parse_hotkey,
+    run_session_lock_monitor,
+    system_idle_seconds,
+    type_sequence,
+)
+import csv_import
+import importers
+import journal_tool
+import login_guard
+import sync_tool
 from extra_i18n import EXTRA_EN, EXTRA_RU
 from i18n import DEFAULT_LANG, LANGS, STRINGS, Translator
 from passwords import generate_by_options, strength_bars, strength_key
-from paths import ICON_PATH, RES_DIR
+from paths import BACKUP_FILE, BACKUPS, ICON_PATH, RES_DIR, VAULT_FILE
 from profile import load_user_name, save_user_name
 from services import SERVICES
-from settings import load_settings, save_settings
+from settings import DEFAULT_HOTKEYS, load_settings, save_settings
 from vault_core import (
     CATEGORIES,
+    ENTRY_TYPES,
     MAX_ATTACHMENT_BYTES,
     MAX_ATTACHMENTS_TOTAL,
     MAX_HISTORY,
     export_entries,
     import_entries,
+    load_all,
     load_entries,
     load_legacy,
     new_entry,
@@ -55,6 +73,8 @@ class WebApi:
         self._force_exit = False
         self.master_password = None
         self.entries = []
+        self.trash = []
+        self._reminders_notified = False
         self._load_state()
 
     def _load_state(self):
@@ -66,6 +86,18 @@ class WebApi:
         self.clipboard_seconds = settings.get("clipboard_seconds", 20)
         self.close_to_tray = bool(settings.get("close_to_tray", True))
         self.hotkeys_enabled = bool(settings.get("hotkeys_enabled", True))
+        self.hotkeys = dict(DEFAULT_HOTKEYS)
+        if isinstance(settings.get("hotkeys"), dict):
+            self.hotkeys.update({k: str(v) for k, v in settings["hotkeys"].items() if k in DEFAULT_HOTKEYS and v})
+        self.autostart = bool(settings.get("autostart", False))
+        self.password_reminder_days = settings.get("password_reminder_days", 90)
+        self.sync_mode = settings.get("sync_mode", "off")
+        self.sync_path = settings.get("sync_path", "")
+        self.sync_user = settings.get("sync_user", "")
+        self.sync_password = settings.get("sync_password", "")
+        self.sync_auto = bool(settings.get("sync_auto", False))
+        self.gen_profiles = list(settings.get("gen_profiles") or [])
+        self._session_stop = None
         self.tr = Translator(self.lang)
         self.user_name = load_user_name()
         self.encrypted = vault_core.vault_exists()
@@ -77,19 +109,29 @@ class WebApi:
             "clipboard_seconds": self.clipboard_seconds,
             "close_to_tray": self.close_to_tray,
             "hotkeys_enabled": self.hotkeys_enabled,
+            "hotkeys": dict(self.hotkeys),
+            "autostart": self.autostart,
+            "password_reminder_days": self.password_reminder_days,
+            "sync_mode": self.sync_mode,
+            "sync_path": self.sync_path,
+            "sync_user": self.sync_user,
+            "sync_password": self.sync_password,
+            "sync_auto": self.sync_auto,
+            "gen_profiles": list(self.gen_profiles),
         }
 
     def _strings(self, lang=None):
         code = lang or self.lang
         strings = dict(STRINGS.get(code, STRINGS[DEFAULT_LANG]))
-        strings.update(EXTRA_EN)
+        for key, value in EXTRA_EN.items():
+            strings.setdefault(key, value)
         if code == "ru":
             strings.update(EXTRA_RU)
         return strings
 
-    def _msg(self, key, **kwargs):
+    def _msg(self, msg_key, **kwargs):
         table = EXTRA_RU if self.lang == "ru" else EXTRA_EN
-        text = table.get(key) or EXTRA_EN.get(key) or STRINGS[DEFAULT_LANG].get(key, key)
+        text = table.get(msg_key) or EXTRA_EN.get(msg_key) or STRINGS[DEFAULT_LANG].get(msg_key, msg_key)
         if kwargs:
             try:
                 return text.format(**kwargs)
@@ -112,7 +154,7 @@ class WebApi:
         self._load_state()
         return {
             "title": brand.APP_TITLE,
-            "version": getattr(brand, "APP_VERSION", "1.2.0"),
+            "version": getattr(brand, "APP_VERSION", "1.2.1"),
             "lang": self.lang,
             "theme": self.theme,
             "new_year": self.new_year,
@@ -121,6 +163,7 @@ class WebApi:
             "encrypted": self.encrypted,
             "settings": self._behavior(),
             "categories": list(CATEGORIES),
+            "entry_types": list(ENTRY_TYPES),
             "services": list(SERVICES),
             "themes": [
                 {"id": tid, "name": theme.theme_name(tid), "palette": theme.palette(tid), "base": theme.base_mode(tid)}
@@ -173,6 +216,38 @@ class WebApi:
             self.close_to_tray = bool(payload.get("close_to_tray"))
         if "hotkeys_enabled" in payload:
             self.hotkeys_enabled = bool(payload.get("hotkeys_enabled"))
+        if "hotkeys" in payload and isinstance(payload.get("hotkeys"), dict):
+            incoming = payload["hotkeys"]
+            for action in ("toggle", "lock", "autotype", "search"):
+                if action in incoming:
+                    spec = str(incoming.get(action) or "").strip()[:40]
+                    if not parse_hotkey(spec):
+                        return {"error": self._msg("err_bad_hotkey", key=action)}
+                    self.hotkeys[action] = spec
+            if self.desktop is not None:
+                try:
+                    self.desktop.reload_hotkeys()
+                except Exception:
+                    pass
+        if "autostart" in payload:
+            value = bool(payload.get("autostart"))
+            if value != self.autostart:
+                autostart.set_autostart(value)
+            self.autostart = value
+        if "password_reminder_days" in payload:
+            self.password_reminder_days = clamp(payload.get("password_reminder_days"), 0, 3650, self.password_reminder_days)
+        if "sync_mode" in payload:
+            mode = payload.get("sync_mode")
+            if mode in ("off", "folder", "webdav"):
+                self.sync_mode = mode
+        if "sync_path" in payload:
+            self.sync_path = str(payload.get("sync_path") or "").strip()
+        if "sync_user" in payload:
+            self.sync_user = str(payload.get("sync_user") or "").strip()
+        if "sync_password" in payload:
+            self.sync_password = str(payload.get("sync_password") or "")
+        if "sync_auto" in payload:
+            self.sync_auto = bool(payload.get("sync_auto"))
         self._save_settings()
         return {"ok": True, "settings": self._behavior(), "status": self._msg("status_settings_saved")}
 
@@ -187,53 +262,94 @@ class WebApi:
         next_mode = "login" if (self.encrypted or self.legacy_master) else "create"
         return {"ok": True, "user_name": name, "next": next_mode}
 
+    def _login_failed(self):
+        fails, delay = login_guard.register_failure()
+        login_guard.record_attempt(False)
+        if delay:
+            return {"error": self._msg("err_login_locked", sec=int(delay)), "locked_for": delay}
+        return {"error": self.tr("err_master_wrong")}
+
+    def _notify_reminders(self):
+        try:
+            if self._reminders_notified or self.desktop is None or not getattr(self.desktop, "ready", False):
+                return
+            reminders = audit_tool.reminders(self.entries, self.password_reminder_days)
+            if not reminders:
+                return
+            self._reminders_notified = True
+            self.desktop.notify(self._msg("notify_reminders_title"), self._msg("reminders_toast", n=len(reminders)))
+        except Exception:
+            pass
+
     def auth(self, mode, password, repeat=""):
         if mode == "login":
+            remaining = login_guard.locked_for()
+            if remaining > 0:
+                return {"error": self._msg("err_login_locked", sec=int(remaining) + 1), "locked_for": remaining}
             if not password:
                 return {"error": self.tr("err_master_empty")}
             if self.encrypted:
-                entries = load_entries(password)
-                if entries is None:
-                    return {"error": self.tr("err_master_wrong")}
+                data = load_all(password)
+                if data is None:
+                    return self._login_failed()
+                login_guard.reset()
+                login_guard.record_attempt(True)
                 self.master_password = password
-                self.entries = entries
-                return {"ok": True, "next": "main", "entries": entries, "status": ""}
+                self.entries = data["entries"]
+                self.trash = data["trash"]
+                self._reminders_notified = False
+                journal_tool.add(password, "login_ok", self.user_name or "")
+                self._notify_reminders()
+                return {"ok": True, "next": "main", "entries": self.entries, "trash": self.trash, "status": ""}
             if password != (self.legacy_master or ""):
-                return {"error": self.tr("err_master_wrong")}
+                return self._login_failed()
+            login_guard.reset()
+            login_guard.record_attempt(True)
             self.master_password = password
             self.entries = normalize_entries(self.legacy_entries)
+            self.trash = []
             if len(password) < 6:
                 return {"ok": True, "next": "reset"}
             try:
-                save_entries(password, self.entries, cleanup_legacy=True)
+                save_entries(password, self.entries, self.trash, cleanup_legacy=True)
             except OSError as exc:
                 return {"error": self.tr("err_encrypt_failed", err=exc)}
             self.encrypted = True
             self.legacy_master, self.legacy_entries = None, []
-            return {"ok": True, "next": "main", "entries": self.entries, "status": self.tr("status_encrypted_welcome")}
+            journal_tool.add(password, "login_ok", self.user_name or "")
+            self._notify_reminders()
+            return {"ok": True, "next": "main", "entries": self.entries, "trash": self.trash, "status": self.tr("status_encrypted_welcome")}
         if mode in ("create", "reset"):
             if len(password) < 6:
                 return {"error": self.tr("err_master_short")}
             if password != repeat:
                 return {"error": self.tr("err_repeat_mismatch")}
             entries = [] if mode == "create" else self.entries
+            trash = [] if mode == "create" else self.trash
             status = self.tr("status_master_saved") if mode == "create" else self.tr("status_master_changed")
             try:
-                save_entries(password, entries, cleanup_legacy=True)
+                save_entries(password, entries, trash, cleanup_legacy=True)
             except OSError as exc:
                 return {"error": self.tr("err_save_failed", err=exc)}
             self.master_password = password
             self.entries = entries
+            self.trash = trash
             self.encrypted = True
             self.legacy_master, self.legacy_entries = None, []
-            return {"ok": True, "next": "main", "entries": entries, "status": status}
+            journal_tool.add(password, "master_set" if mode == "create" else "master_changed", "")
+            return {"ok": True, "next": "main", "entries": entries, "trash": trash, "status": status}
         return {"error": "Unknown mode"}
 
     def lock(self):
         clipboard_tool.clear_if_owned()
         self.master_password = None
         self.entries = []
+        self.trash = []
+        self._reminders_notified = False
         return {"ok": True, "next": "login"}
+
+    def system_idle_seconds(self):
+        return system_idle_seconds()
 
     # --- password helpers -------------------------------------------------------
 
@@ -267,6 +383,9 @@ class WebApi:
                     options["words"] = max(3, min(8, int(options.get("words", 4))))
                 except (TypeError, ValueError):
                     options["words"] = 4
+                options["separator"] = str(options.get("separator") or "-")[:4]
+                options["capitalize"] = bool(options.get("capitalize", False))
+                options["digits_tail"] = bool(options.get("digits_tail", False))
         password = generate_by_options(options, self.master_password)
         return {"ok": True, "password": password, "strength": self.strength(password), "status": self.tr("status_generated", n=len(password))}
 
@@ -276,15 +395,25 @@ class WebApi:
         service = (payload.get("service") or "").strip()
         login = (payload.get("login") or "").strip()
         password = payload.get("password") or ""
-        if not service:
+        raw_type = payload.get("type")
+        if raw_type in ENTRY_TYPES:
+            entry_type = raw_type
+        else:
+            entry_type = "note" if raw_type == "note" else "password"
+        if entry_type == "note":
+            if not service:
+                service = self.tr("note_default_title") if self.tr("note_default_title") != "note_default_title" else "Заметка"
+        elif not service:
             return {"error": self.tr("status_need_service")}
-        if not password:
-            return {"error": self.tr("status_need_password")}
-        if password == self.master_password:
-            return {"error": self.tr("status_same_master")}
+        if entry_type != "note":
+            if entry_type == "password" and not password:
+                return {"error": self.tr("status_need_password")}
+            if password and password == self.master_password:
+                return {"error": self.tr("status_same_master")}
         category = str(payload.get("category") or "other")
         if category not in CATEGORIES:
             category = "other"
+        folder = str(payload.get("folder") or "").strip()[:64]
         raw_tags = payload.get("tags") or []
         if isinstance(raw_tags, str):
             raw_tags = raw_tags.split(",")
@@ -296,9 +425,12 @@ class WebApi:
                     seen.add(text.lower())
                     tags.append(text)
         notes = str(payload.get("notes") or "")[:20000]
-        totp = str(payload.get("totp") or "").strip()
+        totp = str(payload.get("totp") or "").strip() if entry_type != "note" else ""
         if totp and totp_tool.parse_secret(totp) is None:
             return {"error": self._msg("status_totp_invalid")}
+        url = str(payload.get("url") or "").strip()[:500]
+        favorite = bool(payload.get("favorite", False))
+        pinned = bool(payload.get("pinned", False))
         attachments, total_bytes = [], 0
         raw_attachments = payload.get("attachments") or []
         if isinstance(raw_attachments, list):
@@ -322,49 +454,138 @@ class WebApi:
         index = payload.get("index")
         now = time.time()
         if is_new:
-            record = new_entry(service, login, password, now)
-            record.update({"category": category, "tags": tags, "notes": notes, "totp": totp, "attachments": attachments})
+            record = new_entry(service, login, password, now, entry_type=entry_type)
+            record.update({"category": category, "folder": folder, "tags": tags, "notes": notes, "totp": totp, "attachments": attachments, "url": url, "favorite": favorite, "pinned": pinned})
             self.entries.append(record)
             index = len(self.entries) - 1
             try:
-                save_entries(self.master_password, self.entries)
+                save_entries(self.master_password, self.entries, self.trash)
             except OSError as exc:
                 self.entries.pop()
                 return {"error": self.tr("status_save_failed", err=exc)}
             action = self.tr("status_added")
+            journal_tool.add(self.master_password, "entry_add", service)
         else:
             if not isinstance(index, int) or not (0 <= index < len(self.entries)):
                 return {"error": self.tr("status_save_failed", err="index")}
             old = copy.deepcopy(self.entries[index])
             record = copy.deepcopy(old)
-            record.update({"service": service, "login": login, "password": password, "category": category, "tags": tags, "notes": notes, "totp": totp, "attachments": attachments, "updated": now})
-            if old.get("password") != password:
+            record.update({"type": entry_type, "service": service, "login": login, "password": password, "category": category, "folder": folder, "tags": tags, "notes": notes, "totp": totp, "attachments": attachments, "url": url, "favorite": favorite, "pinned": pinned, "updated": now})
+            if entry_type != "note" and old.get("password") != password:
                 history = list(old.get("history") or [])
                 history.append({"pwd": old.get("password", ""), "at": old.get("password_changed") or old.get("updated") or now})
                 record["history"] = history[-MAX_HISTORY:]
                 record["password_changed"] = now
             self.entries[index] = record
             try:
-                save_entries(self.master_password, self.entries)
+                save_entries(self.master_password, self.entries, self.trash)
             except OSError as exc:
                 self.entries[index] = old
                 return {"error": self.tr("status_save_failed", err=exc)}
             action = self.tr("status_updated")
-        status = self.tr("status_saved_strength", action=action, level=self._level_name(password))
+            journal_tool.add(self.master_password, "entry_update", service)
+        if self.sync_auto and self.sync_mode != "off":
+            try:
+                sync_res = self._do_sync()
+                if sync_res and sync_res.get("ok") and sync_res.get("entries") is not None:
+                    self.entries = sync_res["entries"]
+                    index = min(index, len(self.entries) - 1) if self.entries else index
+            except Exception:
+                pass
+        if entry_type == "note":
+            status = self.tr("status_note_saved") if self.tr("status_note_saved") != "status_note_saved" else "Заметка сохранена."
+        else:
+            status = self.tr("status_saved_strength", action=action, level=self._level_name(password))
         return {"ok": True, "entries": self.entries, "index": index, "is_new": False, "status": status}
 
     def delete_entry(self, index):
         if not isinstance(index, int) or not (0 <= index < len(self.entries)):
             return {"error": self.tr("status_delete_failed", err="index")}
         service = self.entries[index].get("service", "")
-        removed = self.entries.pop(index)
+        removed = copy.deepcopy(self.entries.pop(index))
+        removed["deleted_at"] = time.time()
+        previous_trash = list(self.trash)
+        self.trash = ([removed] + self.trash)[:vault_core.MAX_TRASH]
         try:
-            save_entries(self.master_password, self.entries)
+            save_entries(self.master_password, self.entries, self.trash)
         except OSError as exc:
             self.entries.insert(index, removed)
+            self.trash = previous_trash
             return {"error": self.tr("status_delete_failed", err=exc)}
+        journal_tool.add(self.master_password, "entry_delete", service)
         next_index = min(index, len(self.entries) - 1) if self.entries else None
-        return {"ok": True, "entries": self.entries, "index": next_index, "status": self.tr("status_deleted", service=service)}
+        return {"ok": True, "entries": self.entries, "trash": self.trash_list(), "index": next_index, "status": self._msg("status_moved_trash", service=service)}
+
+    # --- trash ------------------------------------------------------------------
+
+    def trash_list(self):
+        out = []
+        for index, entry in enumerate(self.trash):
+            out.append({
+                "index": index,
+                "service": entry.get("service", ""),
+                "login": entry.get("login", ""),
+                "type": entry.get("type", "password"),
+                "deleted_at": entry.get("deleted_at"),
+            })
+        return out
+
+    def restore_trash(self, index):
+        if not isinstance(index, int) or not (0 <= index < len(self.trash)):
+            return {"error": self._msg("status_trash_failed")}
+        entry = copy.deepcopy(self.trash[index])
+        entry.pop("deleted_at", None)
+        entry["updated"] = time.time()
+        self.trash.pop(index)
+        self.entries.append(entry)
+        try:
+            save_entries(self.master_password, self.entries, self.trash)
+        except OSError as exc:
+            self.entries.pop()
+            self.trash.insert(index, entry)
+            return {"error": self.tr("status_save_failed", err=exc)}
+        journal_tool.add(self.master_password, "entry_restore", entry.get("service", ""))
+        return {"ok": True, "entries": self.entries, "trash": self.trash_list(), "status": self._msg("status_restored", service=entry.get("service", ""))}
+
+    def purge_trash(self, index):
+        if not isinstance(index, int) or not (0 <= index < len(self.trash)):
+            return {"error": self._msg("status_trash_failed")}
+        removed = self.trash.pop(index)
+        try:
+            save_entries(self.master_password, self.entries, self.trash)
+        except OSError as exc:
+            self.trash.insert(index, removed)
+            return {"error": self.tr("status_save_failed", err=exc)}
+        journal_tool.add(self.master_password, "trash_purge", removed.get("service", ""))
+        return {"ok": True, "trash": self.trash_list(), "status": self._msg("status_purged")}
+
+    def empty_trash(self):
+        previous = list(self.trash)
+        self.trash = []
+        try:
+            save_entries(self.master_password, self.entries, self.trash)
+        except OSError as exc:
+            self.trash = previous
+            return {"error": self.tr("status_save_failed", err=exc)}
+        journal_tool.add(self.master_password, "trash_empty", str(len(previous)))
+        return {"ok": True, "trash": [], "status": self._msg("status_trash_emptied")}
+
+    # --- journal ----------------------------------------------------------------
+
+    def journal(self, limit=200):
+        if not self.master_password:
+            return {"events": []}
+        events = journal_tool.recent(self.master_password, limit)
+        for attempt in login_guard.failed_attempts(limit):
+            events.append({"at": attempt.get("at"), "kind": "login_fail", "text": "", "meta": {}})
+        events.sort(key=lambda item: item.get("at") or 0, reverse=True)
+        return {"events": events[:limit]}
+
+    def clear_journal(self):
+        if not self.master_password:
+            return {"error": self._msg("status_auto_locked")}
+        journal_tool.save(self.master_password, [])
+        return {"ok": True, "status": self._msg("status_journal_cleared")}
 
     # --- TOTP, audit, clipboard, attachments -----------------------------------
 
@@ -377,7 +598,57 @@ class WebApi:
         return {"ok": True, **info}
 
     def audit(self):
-        return audit_tool.analyze(self.entries)
+        days = self.password_reminder_days if self.password_reminder_days and self.password_reminder_days > 0 else 180
+        return audit_tool.analyze(self.entries, old_days=days)
+
+    def reminders(self):
+        return audit_tool.reminders(self.entries, self.password_reminder_days)
+
+    def breach_check(self):
+        seen = {}
+        for index, entry in enumerate(self.entries):
+            if entry.get("type") == "note":
+                continue
+            pwd = entry.get("password") or ""
+            if pwd and pwd not in seen:
+                seen[pwd] = [index]
+            elif pwd:
+                seen[pwd].append(index)
+        issues = []
+        cache = {}
+        for pwd, idxs in seen.items():
+            digest = hashlib.sha1(pwd.encode("utf-8")).hexdigest().upper()
+            prefix, suffix = digest[:5], digest[5:]
+            if prefix not in cache:
+                try:
+                    req = urllib.request.Request("https://api.pwnedpasswords.com/range/" + prefix, headers={"User-Agent": "MultiPass/1.2.1"})
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        text = resp.read().decode("ascii", "ignore")
+                    counts = {}
+                    for line in text.splitlines():
+                        if ":" in line:
+                            s_part, cnt = line.split(":", 1)
+                            try:
+                                counts[s_part.strip().upper()] = int(cnt.strip())
+                            except ValueError:
+                                pass
+                    cache[prefix] = counts
+                except Exception as exc:
+                    return {"error": str(exc)}
+            count = cache[prefix].get(suffix, 0)
+            if count:
+                for i in idxs:
+                    e = self.entries[i]
+                    issues.append({"index": i, "service": e.get("service", ""), "login": e.get("login", ""), "count": count})
+        for entry in self.entries:
+            entry["breach"] = 0
+        for issue in issues:
+            self.entries[issue["index"]]["breach"] = issue["count"]
+        try:
+            save_entries(self.master_password, self.entries, self.trash)
+        except OSError:
+            pass
+        return {"ok": True, "breached": len(issues), "checked": len(seen), "issues": issues, "entries": self.entries}
 
     def copy_secret(self, text):
         if not text:
@@ -439,10 +710,15 @@ class WebApi:
         if new == current:
             return {"error": self.tr("err_change_same")}
         try:
-            save_entries(new, self.entries)
+            save_entries(new, self.entries, self.trash)
         except OSError as exc:
             return {"error": self.tr("err_save_failed", err=exc)}
+        old_password = self.master_password
         self.master_password = new
+        if old_password:
+            events = journal_tool.load(old_password)
+            journal_tool.save(new, events)
+        journal_tool.add(new, "master_changed", "")
         return {"ok": True, "status": self.tr("status_changed")}
 
     def choose_export_path(self):
@@ -463,6 +739,7 @@ class WebApi:
             export_entries(path, password, self.entries)
         except OSError as exc:
             return {"error": self.tr("err_export_failed", err=exc)}
+        journal_tool.add(self.master_password, "export", os.path.basename(str(path or "")))
         return {"ok": True, "status": self.tr("status_exported", n=len(self.entries))}
 
     def choose_import_path(self):
@@ -478,16 +755,321 @@ class WebApi:
         incoming = import_entries(path, password)
         if incoming is None:
             return {"error": self.tr("err_import_bad")}
-        added = [e for e in incoming if e not in self.entries]
+        added, skipped = vault_core.dedupe_entries(incoming, self.entries)
         if not added:
-            return {"ok": True, "entries": self.entries, "status": self.tr("status_import_none")}
+            msg = self.tr("status_import_none")
+            if skipped:
+                msg += f" (дубликатов: {skipped})"
+            return {"ok": True, "entries": self.entries, "status": msg}
         self.entries.extend(added)
         try:
-            save_entries(self.master_password, self.entries)
+            save_entries(self.master_password, self.entries, self.trash)
         except OSError as exc:
             del self.entries[-len(added):]
             return {"error": self.tr("err_save_failed", err=exc)}
+        journal_tool.add(self.master_password, "import", "mpvault")
         return {"ok": True, "entries": self.entries, "status": self.tr("status_imported", n=len(added))}
+
+    # --- templates, URL, CSV, sync, tray shortcuts ------------------------------
+
+    def open_url(self, url):
+        url = str(url or "").strip()
+        if not url:
+            return {"error": "URL is empty"}
+        if not url.lower().startswith(("http://", "https://")):
+            url = "https://" + url
+        try:
+            webbrowser.open(url)
+        except Exception as exc:
+            return {"error": str(exc)}
+        return {"ok": True}
+
+    def choose_csv_path(self):
+        if self._window is None:
+            return None
+        try:
+            result = self._window.create_file_dialog(
+                webview.FileDialog.OPEN,
+                file_types=("CSV files (*.csv)", "All files (*.*)"),
+            )
+        except Exception:
+            return None
+        return _file_path(result)
+
+    def import_csv(self, path):
+        try:
+            incoming = csv_import.parse_csv(path)
+        except Exception as exc:
+            return {"error": str(exc)}
+        added, skipped = vault_core.dedupe_entries(incoming, self.entries)
+        if not added:
+            return {"ok": True, "entries": self.entries, "status": self._msg("status_import_none_mgr", skipped=skipped)}
+        self.entries.extend(added)
+        try:
+            save_entries(self.master_password, self.entries, self.trash)
+        except OSError as exc:
+            del self.entries[-len(added):]
+            return {"error": self.tr("err_save_failed", err=exc)}
+        journal_tool.add(self.master_password, "import", os.path.basename(str(path or "")))
+        return {"ok": True, "entries": self.entries, "status": self._msg("status_imported_mgr", n=len(added), skipped=skipped)}
+
+    def choose_import_file(self):
+        if self._window is None:
+            return None
+        try:
+            result = self._window.create_file_dialog(
+                webview.FileDialog.OPEN,
+                file_types=(
+                    "Password managers (*.csv;*.json;*.xml;*.1pux;*.kdbx)",
+                    "CSV (*.csv)",
+                    "Bitwarden / 1Password JSON (*.json)",
+                    "KeePass XML (*.xml)",
+                    "1Password 1PUX (*.1pux)",
+                    "KeePass KDBX (*.kdbx)",
+                    "All files (*.*)",
+                ),
+            )
+        except Exception:
+            return None
+        return _file_path(result)
+
+    def import_manager(self, path):
+        try:
+            incoming = importers.parse_file(path)
+        except Exception as exc:
+            return {"error": str(exc)}
+        added, skipped = vault_core.dedupe_entries(incoming, self.entries)
+        if not added:
+            return {"ok": True, "entries": self.entries, "status": self._msg("status_import_none_mgr", skipped=skipped)}
+        self.entries.extend(added)
+        try:
+            save_entries(self.master_password, self.entries, self.trash)
+        except OSError as exc:
+            del self.entries[-len(added):]
+            return {"error": self.tr("err_save_failed", err=exc)}
+        journal_tool.add(self.master_password, "import", os.path.basename(str(path or "")))
+        return {"ok": True, "entries": self.entries, "status": self._msg("status_imported_mgr", n=len(added), skipped=skipped)}
+
+    # --- generator profiles, report, emergency kit, backups ---------------------
+
+    def save_gen_profile(self, name, options):
+        name = str(name or "").strip()[:40]
+        if not name:
+            return {"error": self._msg("gen_profile_name")}
+        if not isinstance(options, dict):
+            return {"error": "Bad options"}
+
+        def clamp(value, low, high, fallback):
+            try:
+                return max(low, min(high, int(value)))
+            except (TypeError, ValueError):
+                return fallback
+
+        preset = str(options.get("preset") or "strong")
+        if preset not in ("strong", "easy", "pin", "passphrase", "custom"):
+            preset = "strong"
+        profile = {
+            "name": name,
+            "preset": preset,
+            "length": clamp(options.get("length"), 4, 64, 16),
+            "words": clamp(options.get("words"), 3, 8, 4),
+            "separator": str(options.get("separator") or "-")[:4],
+            "capitalize": bool(options.get("capitalize", False)),
+            "upper": bool(options.get("upper", True)),
+            "lower": bool(options.get("lower", True)),
+            "digits": bool(options.get("digits", True)),
+            "symbols": bool(options.get("symbols", True)),
+            "exclude_similar": bool(options.get("exclude_similar", False)),
+        }
+        self.gen_profiles = [p for p in self.gen_profiles if str(p.get("name", "")).lower() != name.lower()]
+        self.gen_profiles.append(profile)
+        self.gen_profiles = self.gen_profiles[-20:]
+        self._save_settings()
+        return {"ok": True, "gen_profiles": self.gen_profiles, "status": self._msg("status_profile_saved")}
+
+    def delete_gen_profile(self, name):
+        name = str(name or "")
+        self.gen_profiles = [p for p in self.gen_profiles if str(p.get("name", "")) != name]
+        self._save_settings()
+        return {"ok": True, "gen_profiles": self.gen_profiles, "status": self._msg("status_profile_deleted")}
+
+    def _report_html(self):
+        days = self.password_reminder_days if self.password_reminder_days and self.password_reminder_days > 0 else 180
+        result = audit_tool.analyze(self.entries, old_days=days)
+        reminders = audit_tool.reminders(self.entries, self.password_reminder_days)
+        esc = lambda s: str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        rows = []
+        for issue in result.get("issues") or []:
+            parts = []
+            for code in issue.get("codes") or []:
+                if code == "weak":
+                    parts.append(self._msg("audit_issue_weak"))
+                elif code == "reused":
+                    parts.append(self._msg("audit_issue_reused", n=issue.get("reuse_count") or 2))
+                elif code == "old":
+                    parts.append(self._msg("audit_issue_old", days=issue.get("days") or days))
+                elif code == "short":
+                    parts.append(self._msg("audit_issue_short"))
+            rows.append("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (esc(issue.get("service")), esc(issue.get("login")), esc("; ".join(parts))))
+        rem_rows = "".join("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (esc(r.get("service")), esc(r.get("login")), esc(r.get("days"))) for r in reminders)
+        stamp = time.strftime("%d.%m.%Y %H:%M")
+        return f"""<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>{esc(self._msg('report_title'))}</title>
+<style>
+body{{font-family:Segoe UI,Arial,sans-serif;margin:32px;color:#111}}
+h1{{font-size:22px}} h2{{font-size:16px;margin-top:24px}}
+table{{border-collapse:collapse;width:100%;margin-top:8px}}
+th,td{{border:1px solid #bbb;padding:6px 8px;text-align:left;font-size:13px}}
+th{{background:#eee}} .muted{{color:#555;font-size:12px}}
+@media print{{body{{margin:12mm}}}}
+</style></head><body>
+<h1>MultiPass — {esc(self._msg('report_title'))}</h1>
+<p class="muted">{esc(self._msg('report_generated'))}: {esc(stamp)} · {esc(brand.APP_TITLE)} {esc(getattr(brand, 'APP_VERSION', '1.2.1'))}</p>
+<p>{esc(self._msg('audit_total'))}: {esc(result.get('total', 0))} · {esc(self._msg('audit_weak'))}: {esc(result.get('weak', 0))} · {esc(self._msg('audit_reused'))}: {esc(result.get('reused', 0))} · {esc(self._msg('audit_old'))}: {esc(result.get('old', 0))} · {esc(self._msg('audit_score'))}: {esc(result.get('score', 100))}</p>
+<h2>{esc(self._msg('report_issues'))}</h2>
+<table><tr><th>{esc(self._msg('field_service'))}</th><th>{esc(self._msg('field_login'))}</th><th>{esc(self._msg('report_problem'))}</th></tr>{''.join(rows) or '<tr><td colspan="3">' + esc(self._msg('audit_good')) + '</td></tr>'}</table>
+<h2>{esc(self._msg('report_reminders'))}</h2>
+<table><tr><th>{esc(self._msg('field_service'))}</th><th>{esc(self._msg('field_login'))}</th><th>{esc(self._msg('report_days'))}</th></tr>{rem_rows or '<tr><td colspan="3">—</td></tr>'}</table>
+</body></html>"""
+
+    def choose_report_path(self):
+        if self._window is None:
+            return None
+        try:
+            default = "MultiPass-audit-" + time.strftime("%Y-%m-%d") + ".html"
+            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=default, file_types=("HTML report (*.html)", "All files (*.*)"))
+        except Exception:
+            return None
+        return _file_path(result)
+
+    def export_audit_report(self, path):
+        if not path:
+            return {"error": self._msg("status_report_failed")}
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self._report_html())
+        except OSError as exc:
+            return {"error": str(exc)}
+        return {"ok": True, "path": path, "status": self._msg("status_report_saved")}
+
+    def _emergency_kit_html(self):
+        stamp = time.strftime("%d.%m.%Y %H:%M")
+        esc = lambda s: str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        backups = vault_core.list_backups()
+        backup_lines = "".join("<li>%s</li>" % esc(b.get("name")) for b in backups[:10]) or "<li>—</li>"
+        return f"""<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>MultiPass — Emergency Kit</title>
+<style>body{{font-family:Segoe UI,Arial,sans-serif;margin:32px;color:#111;line-height:1.5}}
+h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2f2;padding:1px 4px}}
+.box{{border:1px solid #999;padding:12px;border-radius:6px;margin-top:10px}}
+@media print{{body{{margin:12mm}}}}</style></head><body>
+<h1>MultiPass — {esc(self._msg('kit_title'))}</h1>
+<p class="muted">{esc(self._msg('kit_generated'))}: {esc(stamp)} · {esc(brand.APP_TITLE)} {esc(getattr(brand, 'APP_VERSION', '1.2.1'))}</p>
+<h2>{esc(self._msg('kit_where'))}</h2>
+<ul><li>{esc(self._msg('kit_vault'))}: <code>{esc(VAULT_FILE)}</code></li>
+<li>{esc(self._msg('kit_backup'))}: <code>{esc(BACKUP_FILE)}</code></li>
+<li>{esc(self._msg('kit_backups'))}: <code>{esc(BACKUPS)}</code></li></ul>
+<h2>{esc(self._msg('kit_backup_list'))}</h2><ul>{backup_lines}</ul>
+<h2>{esc(self._msg('kit_warning'))}</h2>
+<p>{esc(self._msg('kit_warning_text'))}</p>
+<div class="box">{esc(self._msg('kit_master_line'))}: ________________________________</div>
+<h2>{esc(self._msg('kit_restore'))}</h2>
+<ol><li>{esc(self._msg('kit_restore_1'))}</li><li>{esc(self._msg('kit_restore_2'))}</li><li>{esc(self._msg('kit_restore_3'))}</li><li>{esc(self._msg('kit_restore_4'))}</li></ol>
+</body></html>"""
+
+    def choose_kit_path(self):
+        if self._window is None:
+            return None
+        try:
+            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename="MultiPass-Emergency-Kit.html", file_types=("HTML document (*.html)", "All files (*.*)"))
+        except Exception:
+            return None
+        return _file_path(result)
+
+    def export_emergency_kit(self, path):
+        if not path:
+            return {"error": self._msg("status_kit_failed")}
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self._emergency_kit_html())
+        except OSError as exc:
+            return {"error": str(exc)}
+        return {"ok": True, "path": path, "status": self._msg("status_kit_saved")}
+
+    def backups_list(self):
+        return {"backups": vault_core.list_backups()}
+
+    def restore_backup(self, name):
+        if not self.master_password:
+            return {"error": self._msg("status_auto_locked")}
+        data = vault_core.restore_backup(name, self.master_password)
+        if data is None:
+            return {"error": self._msg("status_backup_failed")}
+        self.entries = data["entries"]
+        self.trash = data["trash"]
+        journal_tool.add(self.master_password, "backup_restore", str(name))
+        return {"ok": True, "entries": self.entries, "trash": self.trash_list(), "status": self._msg("status_backup_restored")}
+
+    def choose_sync_folder(self):
+        if self._window is None:
+            return None
+        try:
+            result = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        except Exception:
+            return None
+        return _file_path(result)
+
+    def _do_sync(self):
+        if not self.master_password:
+            return {"error": self.tr("status_auto_locked") if self.tr("status_auto_locked") != "status_auto_locked" else "Сначала войдите в хранилище"}
+        if self.sync_mode == "off":
+            return {"error": "Синхронизация выключена"}
+        return sync_tool.sync_vault(self.sync_mode, self.sync_path, self.sync_user, self.sync_password, self.master_password)
+
+    def sync_now(self):
+        res = self._do_sync()
+        if res.get("ok") and res.get("entries") is not None:
+            self.entries = res["entries"]
+            try:
+                data = load_all(self.master_password)
+                if data:
+                    self.trash = data["trash"]
+            except Exception:
+                pass
+        return res
+
+    def _tray_menu_items(self):
+        if not self.master_password:
+            return []
+        items = []
+        for e in self.entries:
+            if e.get("type") == "note" or not e.get("password"):
+                continue
+            if not (e.get("favorite") or e.get("pinned")):
+                continue
+            label = "🔑 " + (e.get("service") or "").strip()
+            if e.get("login"):
+                label += " — " + e.get("login")
+            items.append((label, lambda entry=e: self._tray_copy_password(entry)))
+            if len(items) >= 10:
+                break
+        return items
+
+    def _tray_copy_password(self, entry):
+        pwd = entry.get("password") or ""
+        if not pwd:
+            return
+        seconds = int(self.clipboard_seconds or 0)
+        if clipboard_tool.available():
+            clipboard_tool.copy_with_autoclear(pwd, seconds)
+
+    def _tray_search(self):
+        self._show_window()
+        self._eval_js("window.__externalAction && window.__externalAction('search')")
+
+    def _lock_from_session(self):
+        self.lock()
+        self._eval_js("window.__externalAction && window.__externalAction('lock')")
 
     # --- global actions, tray, auto-type ---------------------------------------
 
@@ -586,6 +1168,8 @@ class WebApi:
 
     def exit_app(self):
         self._force_exit = True
+        if self._session_stop is not None:
+            self._session_stop.set()
         if self.desktop is not None:
             try:
                 self.desktop.stop()
@@ -605,11 +1189,16 @@ class WebApi:
                 "toggle": self._tray_toggle,
                 "lock": self._tray_lock,
                 "autotype": self._tray_autotype,
+                "search": self._tray_search,
                 "exit": self.exit_app,
+                "menu_items": self._tray_menu_items,
                 "lang": lambda: self.lang,
                 "hotkeys_enabled": lambda: self.hotkeys_enabled,
+                "hotkeys": lambda: dict(self.hotkeys),
             })
             self.desktop.start()
+            self._session_stop = threading.Event()
+            threading.Thread(target=run_session_lock_monitor, args=(self._lock_from_session, self._session_stop), daemon=True).start()
         except Exception:
             self.desktop = None
 

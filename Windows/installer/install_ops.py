@@ -11,7 +11,7 @@ import winreg
 APP_NAME = "MultiPass"
 BRAND = "Critica"
 DISPLAY_NAME = "MultiPass by Critica"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MultiPass"
 CREATE_NO_WINDOW = 0x08000000
 PAYLOAD_FILES = [

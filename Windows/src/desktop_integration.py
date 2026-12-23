@@ -5,6 +5,70 @@ import threading
 import time
 
 _IS_WIN = os.name == "nt"
+MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, MOD_NOREPEAT = 0x0001, 0x0002, 0x0004, 0x0008, 0x4000
+DEFAULT_HOTKEYS = {
+    "toggle": "Ctrl+Alt+M",
+    "lock": "Ctrl+Alt+L",
+    "autotype": "Ctrl+Alt+A",
+    "search": "Ctrl+Alt+F",
+}
+HOTKEY_ACTIONS = ("toggle", "lock", "autotype", "search")
+
+
+def parse_hotkey(spec):
+    """'Ctrl+Alt+M' -> (mods, vk) или None."""
+    parts = [p.strip().lower() for p in str(spec or "").split("+") if p.strip()]
+    if not parts:
+        return None
+    mods, vk = 0, None
+    for part in parts:
+        if part in ("ctrl", "control"):
+            mods |= MOD_CONTROL
+        elif part == "alt":
+            mods |= MOD_ALT
+        elif part == "shift":
+            mods |= MOD_SHIFT
+        elif part in ("win", "windows", "super"):
+            mods |= MOD_WIN
+        else:
+            if vk is not None:
+                return None
+            if len(part) == 1 and part.isalnum():
+                vk = ord(part.upper())
+            elif part.startswith("f") and part[1:].isdigit() and 1 <= int(part[1:]) <= 12:
+                vk = 0x70 + int(part[1:]) - 1
+            elif part == "space":
+                vk = 0x20
+            elif part in ("insert", "ins"):
+                vk = 0x2D
+            elif part in ("delete", "del"):
+                vk = 0x2E
+            else:
+                return None
+    if vk is None:
+        return None
+    return mods | MOD_NOREPEAT, vk
+
+
+def system_idle_seconds():
+    """Сколько секунд прошло с последнего ввода пользователя во всей системе (Windows)."""
+    if not _IS_WIN:
+        return 0
+    try:
+        from ctypes import wintypes as wt
+
+        class LASTINPUTINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wt.UINT), ("dwTime", wt.DWORD)]
+
+        info = LASTINPUTINFO()
+        info.cbSize = ctypes.sizeof(LASTINPUTINFO)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+            return 0
+        tick = ctypes.windll.kernel32.GetTickCount()
+        elapsed_ms = (tick - info.dwTime) & 0xFFFFFFFF
+        return max(0.0, elapsed_ms / 1000.0)
+    except Exception:
+        return 0
 
 
 def _send_key(vk=0, scan=0, flags=0):
@@ -90,6 +154,7 @@ class DesktopIntegration:
 
     WM_USER = 0x0400
     WM_TRAY = WM_USER + 20
+    WM_RELOAD_HOTKEYS = WM_USER + 30
     WM_HOTKEY = 0x0312
     WM_CLOSE = 0x0010
     WM_DESTROY = 0x0002
@@ -112,6 +177,8 @@ class DesktopIntegration:
         self._wndproc = None
         self._stop = False
         self._started = threading.Event()
+        self._hotkey_actions = {}
+        self._hotkey_ids = []
 
     @property
     def supported(self):
@@ -192,10 +259,12 @@ class DesktopIntegration:
                     if callable(enabled):
                         enabled = enabled()
                     if enabled is not False:
-                        mapping = {1: "toggle", 2: "lock", 3: "autotype"}
-                        action = mapping.get(int(wparam))
+                        action = self._hotkey_actions.get(int(wparam))
                         if action:
                             self._fire(action)
+                    return 0
+                if msg == self.WM_RELOAD_HOTKEYS:
+                    self._register_hotkeys()
                     return 0
                 if msg == self.WM_CLOSE:
                     self._delete_icon()
@@ -280,31 +349,116 @@ class DesktopIntegration:
         self._nid = nid
         self.ready = True
 
-        # глобальные горячие клавиши: Ctrl+Alt+M / L / A
-        MOD_ALT, MOD_CONTROL, MOD_NOREPEAT = 0x0001, 0x0002, 0x4000
         user32.RegisterHotKey.argtypes = [wt.HWND, ctypes.c_int, wt.UINT, wt.UINT]
         user32.RegisterHotKey.restype = wt.BOOL
-        ok = 0
-        for hot_id, vk in ((1, ord("M")), (2, ord("L")), (3, ord("A"))):
-            if user32.RegisterHotKey(self._hwnd, hot_id, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, vk):
-                ok += 1
-        self.hotkeys_ready = ok > 0
+        user32.UnregisterHotKey.argtypes = [wt.HWND, ctypes.c_int]
+        user32.UnregisterHotKey.restype = wt.BOOL
+        self._register_hotkeys()
         self._started.set()
+
+    def _hotkey_specs(self):
+        provider = self.callbacks.get("hotkeys")
+        specs = None
+        if callable(provider):
+            try:
+                specs = provider()
+            except Exception:
+                specs = None
+        elif isinstance(provider, dict):
+            specs = provider
+        return specs if isinstance(specs, dict) else DEFAULT_HOTKEYS
+
+    def _register_hotkeys(self):
+        """Перерегистрирует глобальные горячие клавиши по настройкам."""
+        if not _IS_WIN or not self._hwnd:
+            return False
+        user32 = ctypes.windll.user32
+        for hot_id in self._hotkey_ids:
+            try:
+                user32.UnregisterHotKey(self._hwnd, hot_id)
+            except Exception:
+                pass
+        self._hotkey_ids = []
+        self._hotkey_actions = {}
+        specs = self._hotkey_specs()
+        count = 0
+        for index, action in enumerate(HOTKEY_ACTIONS):
+            spec = specs.get(action) if isinstance(specs, dict) else None
+            parsed = parse_hotkey(spec)
+            if not parsed:
+                continue
+            hot_id = index + 1
+            mods, vk = parsed
+            try:
+                if user32.RegisterHotKey(self._hwnd, hot_id, mods, vk):
+                    self._hotkey_ids.append(hot_id)
+                    self._hotkey_actions[hot_id] = action
+                    count += 1
+            except Exception:
+                pass
+        self.hotkeys_ready = count > 0
+        return self.hotkeys_ready
+
+    def reload_hotkeys(self):
+        if not _IS_WIN or not self._hwnd:
+            return False
+        try:
+            ctypes.windll.user32.PostMessageW(self._hwnd, self.WM_RELOAD_HOTKEYS, 0, 0)
+            return True
+        except Exception:
+            return False
+
+    def notify(self, title, text):
+        """Показывает всплывающее уведомление Windows из значка в трее."""
+        if not _IS_WIN or not self.ready or self._nid is None:
+            return False
+        try:
+            shell32 = ctypes.windll.shell32
+            nid = self._nid
+            nid.uFlags = 0x0010 | 0x0004  # NIF_INFO | NIF_TIP
+            nid.szInfoTitle = str(title or "")[:63]
+            nid.szInfo = str(text or "")[:255]
+            nid.dwInfoFlags = 0x0001
+            ok = shell32.Shell_NotifyIconW(1, ctypes.byref(nid))  # NIM_MODIFY
+            nid.uFlags = 0x0001 | 0x0002 | 0x0004
+            return bool(ok)
+        except Exception:
+            return False
 
     def _show_menu(self, hwnd):
         from ctypes import wintypes as wt
 
         user32 = ctypes.windll.user32
         menu = user32.CreatePopupMenu()
-        items = [
+        base_items = [
             (1, self._tr("tray_show", "Открыть MultiPass")),
             (2, self._tr("tray_hide", "Скрыть MultiPass")),
             (3, self._tr("tray_lock", "Заблокировать")),
+            (6, self._tr("tray_search", "Быстрый поиск")),
             (4, self._tr("tray_autotype", "Автоввод")),
-            (5, self._tr("tray_exit", "Выход")),
         ]
-        for mid, text in items:
+        for mid, text in base_items:
             user32.AppendMenuW(menu, 0x0000, mid, text)
+        actions = {1: "show", 2: "hide", 3: "lock", 4: "autotype", 6: "search"}
+        menu_actions = {}
+        try:
+            provider = self.callbacks.get("menu_items")
+            dyn = provider() if provider else []
+        except Exception:
+            dyn = []
+        if dyn:
+            user32.AppendMenuW(menu, 0x0800, 0, None)
+            for i, item in enumerate(dyn[:10]):
+                try:
+                    text, fn = item
+                    cmd = 100 + i
+                    menu_actions[cmd] = fn
+                    user32.AppendMenuW(menu, 0x0000, cmd, text)
+                except Exception:
+                    continue
+        user32.AppendMenuW(menu, 0x0800, 0, None)
+        user32.AppendMenuW(menu, 0x0000, 5, self._tr("tray_exit", "Выход"))
+        actions[5] = "exit"
         pt = wt.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
         user32.SetForegroundWindow(hwnd)
@@ -312,9 +466,13 @@ class DesktopIntegration:
         cmd = user32.TrackPopupMenu(menu, 0x0102 | 0x0002, pt.x, pt.y, 0, hwnd, None)
         user32.PostMessageW(hwnd, 0, 0, 0)
         user32.DestroyMenu(menu)
-        actions = {1: "show", 2: "hide", 3: "lock", 4: "autotype", 5: "exit"}
         if cmd in actions:
             self._fire(actions[cmd])
+        elif cmd in menu_actions:
+            try:
+                threading.Thread(target=menu_actions[cmd], daemon=True).start()
+            except Exception:
+                pass
 
     def _tr(self, key, fallback):
         try:
@@ -345,7 +503,7 @@ class DesktopIntegration:
                 self._nid = None
             if self._hwnd:
                 user32 = ctypes.windll.user32
-                for hot_id in (1, 2, 3):
+                for hot_id in (self._hotkey_ids or [1, 2, 3, 4]):
                     try:
                         user32.UnregisterHotKey(self._hwnd, hot_id)
                     except Exception:
@@ -359,3 +517,29 @@ class DesktopIntegration:
         except Exception:
             pass
         self.ready = False
+
+
+def run_session_lock_monitor(callback, stop_event):
+    """Поток-наблюдатель: вызывает callback при блокировке рабочего стола Windows."""
+    if not _IS_WIN:
+        return
+    import ctypes
+    user32 = ctypes.windll.user32
+    user32.OpenInputDesktop.restype = ctypes.c_void_p
+    user32.CloseDesktop.argtypes = [ctypes.c_void_p]
+    prev_locked = False
+    while not stop_event.is_set():
+        try:
+            handle = user32.OpenInputDesktop(0, False, 0x0100)
+            locked = not bool(handle)
+            if handle:
+                user32.CloseDesktop(handle)
+            if locked and not prev_locked:
+                try:
+                    callback()
+                except Exception:
+                    pass
+            prev_locked = locked
+        except Exception:
+            pass
+        time.sleep(1.5)
