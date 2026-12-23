@@ -6,6 +6,12 @@
 
 ---
 
+## What's new in 1.0
+
+- **Interface translated into 241 languages** — all UI strings are available in 241 locales, from Russian and English to rare and regional languages (241 entries in `LANGS` / `STRINGS`)
+- Translation files for all languages are published and included in the build
+- Everything else works as before: encrypted vault, generator, export/import, GUI and CLI
+
 ## Features
 
 - **Encrypted vault** — one file protected by a master password; entries are encrypted with an HMAC-SHA256 keystream, keys are derived with scrypt (`N=2^15, r=8, p=1`, 64-byte output), and integrity is checked with HMAC-SHA256 (encrypt-then-MAC)
@@ -16,7 +22,7 @@
 - **Legacy migration** — the old plain-text vault (`data/multipass.txt`) is read and converted to the encrypted format on first save
 - **Two interfaces** — a full GUI and a console CLI
 - **7 color themes** — dark, midnight, forest, sunset, light, sand, ocean
-- **40 interface languages** — Russian, English, Kazakh, German, French, Spanish, Chinese, Japanese, and more
+- **241 interface languages** — Russian, English, Kazakh, German, French, Spanish, Chinese, Japanese, and 230 more, from Arabic to Zulu
 - **User profile** — the app greets you by the name you enter once
 - **Installer and uninstaller** for Windows
 
@@ -112,7 +118,7 @@ Chat-9/
 │   ├── crypto.py          scrypt KDF, HMAC-SHA256 keystream, MAC
 │   ├── vault_core.py      encrypted vault, backups, export/import
 │   ├── passwords.py       generator and strength levels
-│   ├── i18n.py            40 languages, UI strings
+│   ├── i18n.py            241 languages, UI strings
 │   ├── theme.py           7 color themes
 │   ├── ui_*.py            GUI screens (auth, main, dialogs, base widgets)
 │   ├── settings.py        language and theme persistence
@@ -149,3 +155,4 @@ All data lives next to the executable (or the project root when run from source)
 ## License
 
 Add a `LICENSE` file before publishing. © Critica.
+
