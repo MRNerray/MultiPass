@@ -2105,6 +2105,24 @@ multipass.exe
   }
   if (!I18N[initial]) initial = "ru";
   applyLang(initial);
+
+  /* Always open the site from the very top: the first screen (hero), not mid-page. */
+  (function () {
+    try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch (e) {}
+    function scrollTop() {
+      var root = document.documentElement;
+      var prev = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
+      try { window.scrollTo(0, 0); } catch (e) {}
+      root.style.scrollBehavior = prev;
+    }
+    if (location.hash) {
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    }
+    scrollTop();
+    window.addEventListener("load", scrollTop);
+    window.addEventListener("pageshow", scrollTop);
+  })();
 })();
 </script>
 </body>
