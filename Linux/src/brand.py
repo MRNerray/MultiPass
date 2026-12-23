@@ -1,0 +1,5 @@
+﻿APP_NAME = "MultiPass"
+COMPANY = "Critica"
+APP_TITLE = "MultiPass by Critica"
+TAGLINE = "by Critica"
+APP_VERSION = "1.1.2"

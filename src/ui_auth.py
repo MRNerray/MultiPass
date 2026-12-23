@@ -26,10 +26,11 @@ class AuthMixin:
         self._clear()
         self._add_background()
         self._build_window_bar()
-        card = ctk.CTkFrame(self, fg_color=p["SURFACE"], corner_radius=24, border_width=1, border_color=p["BORDER"])
+        card = ctk.CTkFrame(self, fg_color=p["SURFACE"], corner_radius=24, border_width=1, border_color=p["BORDER_HI"])
         card.place(relx=0.5, rely=0.54, anchor="center")
+        self._glass_shine(card, height=3).pack(fill="x", padx=22, pady=(14, 0))
         form = ctk.CTkFrame(card, fg_color="transparent")
-        form.pack(padx=46, pady=34)
+        form.pack(padx=46, pady=(18, 32))
         return form
 
     def _auth_header(self, form, title, subtitle):

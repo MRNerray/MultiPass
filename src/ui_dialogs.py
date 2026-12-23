@@ -21,7 +21,7 @@ class DialogsMixin:
         win.configure(fg_color=p["BG"])
         win.resizable(False, False)
         win.transient(self)
-        box = ctk.CTkFrame(win, fg_color=p["SURFACE"], border_width=1, border_color=p["BORDER"], corner_radius=20)
+        box = ctk.CTkFrame(win, fg_color=p["SURFACE"], border_width=1, border_color=p["BORDER_HI"], corner_radius=20)
         box.pack(padx=14, pady=14)
         body = ctk.CTkFrame(box, fg_color="transparent")
         body.pack(padx=26, pady=22)

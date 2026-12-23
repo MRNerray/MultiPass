@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MultiPass by Critica</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div class="aurora" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+    <span class="blob blob-3"></span>
+    <span class="blob blob-4"></span>
+    <div class="grain"></div>
+  </div>
+
+  <header class="titlebar">
+    <div class="brand-mini">
+      <img src="icon.png" alt="" class="brand-icon">
+      <span class="brand-name">MultiPass</span>
+      <span class="brand-tag">by Critica</span>
+    </div>
+    <div class="titlebar-right">
+      <button id="langBtn" class="glass-pill lang-btn" type="button">
+        <span id="langBtnLabel">Русский</span><span class="chev">▾</span>
+      </button>
+      <button id="themeToggle" class="glass-icon-btn" type="button" title="Theme">☀</button>
+      <div class="win-actions">
+        <button id="winMin" class="win-btn" type="button">—</button>
+        <button id="winMax" class="win-btn" type="button">□</button>
+        <button id="winClose" class="win-btn close" type="button">✕</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="langPopover" class="glass-popover lang-popover" hidden>
+    <input id="langSearch" class="glass-input" type="text" autocomplete="off">
+    <div id="langList" class="lang-list"></div>
+  </div>
+
+  <main id="content">
+    <section id="authScreen" class="auth-screen" hidden>
+      <div class="glass-card auth-card">
+        <div class="shine"></div>
+        <div class="auth-brand">
+          <img src="icon.png" alt="" class="auth-icon">
+          <div class="pill-brand">MULTIPASS BY CRITICA</div>
+        </div>
+        <h1 id="authTitle"></h1>
+        <p id="authSubtitle" class="muted"></p>
+        <div id="authForm" class="auth-form"></div>
+      </div>
+    </section>
+
+    <section id="mainScreen" class="main-screen" hidden>
+      <div class="glass-bar top-bar">
+        <div id="greeting" class="greeting"></div>
+        <div class="top-actions">
+          <button id="settingsBtn" class="glass-btn" type="button">⚙ <span data-i18n="btn_settings"></span></button>
+          <button id="lockBtn" class="glass-btn" type="button" data-i18n="btn_lock"></button>
+        </div>
+      </div>
+      <div class="workspace">
+        <aside class="glass-panel sidebar">
+          <div class="shine"></div>
+          <div class="sidebar-head">
+            <h2 data-i18n="entries_title"></h2>
+            <span id="entriesCount" class="count-pill"></span>
+          </div>
+          <label class="field-label" for="searchInput" data-i18n="search_label"></label>
+          <input id="searchInput" class="glass-input" type="text" autocomplete="off">
+          <div id="entriesList" class="entries-list glass-inset"></div>
+          <button id="newBtn" class="glass-btn accent-outline" type="button" data-i18n="btn_new"></button>
+        </aside>
+
+        <section class="glass-panel editor">
+          <div class="shine"></div>
+          <div class="editor-head">
+            <h2 id="editorTitle" data-i18n="editor_title"></h2>
+            <div class="strength-pill glass-inset">
+              <span id="strengthLabel"></span>
+              <div id="strengthBars" class="strength-bars"><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+          <div class="editor-body">
+            <label class="field-label" for="serviceInput" data-i18n="field_service"></label>
+            <div class="combo-wrap">
+              <input id="serviceInput" class="glass-input" type="text" autocomplete="off">
+              <button id="serviceToggle" class="combo-arrow" type="button">▾</button>
+              <div id="serviceDrop" class="glass-popover service-drop" hidden>
+                <input id="serviceSearch" class="glass-input" type="text" autocomplete="off">
+                <div id="serviceList" class="service-list"></div>
+              </div>
+            </div>
+            <label class="field-label" for="loginInput" data-i18n="field_login"></label>
+            <input id="loginInput" class="glass-input" type="text" autocomplete="off">
+            <div class="label-row">
+              <label class="field-label" for="passwordInput" data-i18n="field_password"></label>
+              <label class="check"><input id="showPwd" type="checkbox"><span data-i18n="show_password"></span></label>
+            </div>
+            <input id="passwordInput" class="glass-input" type="password" autocomplete="off">
+            <div class="generator-row">
+              <label class="field-label" for="lengthInput" data-i18n="field_length"></label>
+              <input id="lengthInput" class="glass-input length-input" type="text" value="16">
+              <button id="generateBtn" class="glass-btn soft" type="button" data-i18n="btn_generate"></button>
+              <button id="copyBtn" class="glass-btn ghost" type="button" data-i18n="btn_copy"></button>
+            </div>
+            <p class="hint" data-i18n="password_note"></p>
+            <p id="formStatus" class="status"></p>
+            <div class="editor-actions">
+              <button id="saveBtn" class="glass-btn primary" type="button" data-i18n="btn_save"></button>
+              <button id="deleteBtn" class="glass-btn danger" type="button" data-i18n="btn_delete"></button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="settingsModal" class="modal-backdrop" hidden>
+    <div class="glass-modal settings-modal">
+      <div class="modal-head">
+        <div>
+          <h2 data-i18n="settings_title"></h2>
+          <p class="muted" data-i18n="settings_sub"></p>
+        </div>
+        <button id="settingsClose" class="glass-icon-btn" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="section-head">
+          <span class="tag" data-i18n="sec_appearance"></span>
+          <button id="newYearBtn" class="glass-btn small" type="button"></button>
+        </div>
+        <div id="themesGrid" class="themes-grid"></div>
+        <div class="section-head">
+          <span class="tag" data-i18n="sec_language"></span>
+          <button id="settingsLangBtn" class="glass-btn small" type="button"></button>
+        </div>
+        <div class="section-head"><span class="tag" data-i18n="sec_security"></span></div>
+        <div class="button-row">
+          <button id="changeMasterBtn" class="glass-btn" type="button" data-i18n="menu_change"></button>
+          <button id="settingsLockBtn" class="glass-btn" type="button" data-i18n="btn_lock"></button>
+        </div>
+        <div class="section-head"><span class="tag" data-i18n="sec_data"></span></div>
+        <div class="button-row">
+          <button id="exportBtn" class="glass-btn" type="button" data-i18n="menu_export"></button>
+          <button id="importBtn" class="glass-btn" type="button" data-i18n="menu_import"></button>
+        </div>
+        <div class="about glass-inset"><p data-i18n="about_line"></p></div>
+        <p class="hint" data-i18n="settings_hint"></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialogModal" class="modal-backdrop" hidden>
+    <div class="glass-modal dialog-modal">
+      <h2 id="dialogTitle"></h2>
+      <p id="dialogSub" class="muted"></p>
+      <div id="dialogFields" class="dialog-fields"></div>
+      <p id="dialogError" class="error"></p>
+      <div class="dialog-actions">
+        <button id="dialogCancel" class="glass-btn ghost" type="button"></button>
+        <button id="dialogProceed" class="glass-btn primary" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal-backdrop" hidden>
+    <div class="glass-modal dialog-modal">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmText" class="muted"></p>
+      <div class="dialog-actions">
+        <button id="confirmCancel" class="glass-btn ghost" type="button" data-i18n="btn_cancel"></button>
+        <button id="confirmOk" class="glass-btn danger" type="button" data-i18n="btn_proceed"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <div id="newYearDecor" class="newyear-decor" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

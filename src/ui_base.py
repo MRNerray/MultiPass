@@ -5,6 +5,7 @@ import os
 import tkinter as tk
 
 import customtkinter as ctk
+from PIL import Image, ImageDraw, ImageFilter, ImageTk
 
 from i18n import LANGS, Translator
 from paths import ICON_PATH
@@ -158,6 +159,7 @@ class BaseMixin:
     def _clear(self):
         self._close_popup()
         self._stop_new_year()
+        self._stop_glass_bg()
         for widget in self.winfo_children():
             widget.destroy()
         self._bg_label = None
@@ -280,14 +282,131 @@ class BaseMixin:
             pass
 
     def _add_background(self):
-        # Ровный цвет фона окна: полупрозрачные контейнеры CustomTkinter
-        # рисуют фон родителя, поэтому растровая картинка под ними давала
-        # прямоугольные «дыры» вокруг карточек и заливку за их скруглениями.
+        # Liquid Glass: на экранах входа рисуем мягкое аврора-свечение на
+        # отдельном Canvas под карточкой; в основном окне фон остаётся ровным,
+        # чтобы прозрачные контейнеры CustomTkinter не давали прямоугольных «дыр».
         self.configure(fg_color=self.p["BG"])
         self._bg_label = None
         self._bg_image = None
         self._bg_w = self.winfo_width()
         self._bg_h = self.winfo_height()
+        self._start_glass_bg()
+
+    def _glass_shine(self, parent, height=3, bg=None):
+        """Тонкая градиентная «стеклянная» полоса-блик."""
+        p = self.p
+        base = bg or p.get("SURFACE", p["BG"])
+        canvas = tk.Canvas(parent, height=height, highlightthickness=0, bd=0, bg=base)
+        stops = [(0.0, p["ACCENT"]), (0.45, p["ACCENT_LIGHT"]), (0.75, p["CYAN"]), (1.0, p["ACCENT"])]
+
+        def redraw(_event=None):
+            try:
+                width = max(canvas.winfo_width(), 2)
+                canvas.delete("all")
+                steps = 80
+                for i in range(steps):
+                    x0 = int(width * i / steps)
+                    x1 = int(width * (i + 1) / steps) + 1
+                    pos = (i + 0.5) / steps
+                    color = stops[-1][1]
+                    for k in range(len(stops) - 1):
+                        if stops[k][0] <= pos <= stops[k + 1][0]:
+                            u = (pos - stops[k][0]) / (stops[k + 1][0] - stops[k][0])
+                            color = lerp_color(stops[k][1], stops[k + 1][1], u)
+                            break
+                    canvas.create_rectangle(x0, 0, x1, height, outline="", fill=color)
+            except tk.TclError:
+                pass
+
+        canvas.bind("<Configure>", redraw)
+        self.after(30, redraw)
+        return canvas
+
+    def _stop_glass_bg(self):
+        job = getattr(self, "_bg_job", None)
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except Exception:
+                pass
+        self._bg_job = None
+        self._bg_canvas = None
+        self._bg_tk = None
+        self._bg_size = None
+
+    def _start_glass_bg(self):
+        self._stop_glass_bg()
+        if getattr(self, "screen", None) not in ("auth", "name"):
+            return
+        if base_mode(getattr(self, "theme", "dark")) != "dark":
+            return
+        try:
+            canvas = tk.Canvas(self, bg=self.p["BG"], highlightthickness=0, bd=0)
+            canvas.place(x=0, y=0, relwidth=1, relheight=1)
+            canvas.lower()
+            canvas.bind("<Configure>", self._on_glass_bg_configure)
+            self._bg_canvas = canvas
+            self.after(40, self._render_glass_bg)
+        except Exception:
+            self._bg_canvas = None
+
+    def _on_glass_bg_configure(self, event):
+        if event.width < 120 or event.height < 120:
+            return
+        if getattr(self, "_bg_job", None) is not None:
+            try:
+                self.after_cancel(self._bg_job)
+            except Exception:
+                pass
+        self._bg_job = self.after(120, self._render_glass_bg)
+
+    @staticmethod
+    def _hex_rgb(color):
+        color = color.lstrip("#")
+        if len(color) == 3:
+            color = "".join(ch * 2 for ch in color)
+        return tuple(int(color[i:i + 2], 16) for i in (0, 2, 4))
+
+    def _render_glass_bg(self):
+        self._bg_job = None
+        canvas = getattr(self, "_bg_canvas", None)
+        if canvas is None:
+            return
+        try:
+            if not canvas.winfo_exists():
+                return
+            width, height = canvas.winfo_width(), canvas.winfo_height()
+        except tk.TclError:
+            return
+        if width < 120 or height < 120:
+            self._bg_job = self.after(80, self._render_glass_bg)
+            return
+        if getattr(self, "_bg_size", None) == (width, height):
+            return
+        self._bg_size = (width, height)
+        p = self.p
+        base = Image.new("RGB", (width, height), self._hex_rgb(p["BG"]))
+        layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(layer)
+        radius = int(max(width, height) * 0.34)
+        accent = self._hex_rgb(p["ACCENT"])
+        hover = self._hex_rgb(p["ACCENT_HOVER"])
+        cyan = self._hex_rgb(p["CYAN"])
+        for cx, cy, r, color in (
+            (int(width * 0.84), int(height * 0.12), radius, (*accent, 150)),
+            (int(width * 0.10), int(height * 0.86), int(radius * 0.95), (*hover, 130)),
+            (int(width * 0.55), int(height * 0.62), int(radius * 0.70), (*hover, 45)),
+            (int(width * 0.98), int(height * 0.85), int(radius * 0.70), (*cyan, 60)),
+        ):
+            draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=color)
+        layer = layer.filter(ImageFilter.GaussianBlur(radius=max(48, max(width, height) // 12)))
+        scene = Image.alpha_composite(base.convert("RGBA"), layer).convert("RGB")
+        try:
+            self._bg_tk = ImageTk.PhotoImage(scene)
+            canvas.delete("all")
+            canvas.create_image(0, 0, anchor="nw", image=self._bg_tk)
+        except Exception:
+            pass
 
     # --- new year mode ---------------------------------------------------------
 
@@ -632,6 +751,8 @@ class BaseMixin:
         self._max_btn.pack(side="left", padx=(0, 2))
         self._close_btn = self._window_button(right, "✕", self._close_window, close=True)
         self._close_btn.pack(side="left")
+        shine = self._glass_shine(bar, height=2, bg=p["BG"])
+        shine.place(relx=0, rely=1.0, relwidth=1, anchor="sw")
         self._build_new_year_strip()
         return bar
 
@@ -656,7 +777,7 @@ class BaseMixin:
         return ctk.CTkButton(
             parent, text=text, command=command, width=width, height=height, corner_radius=12,
             fg_color=p["ACCENT"], hover_color=p["ACCENT_HOVER"], text_color=p["ON_ACCENT"],
-            font=self.font(14, "bold"), **kwargs,
+            border_width=1, border_color=p["ACCENT_LIGHT"], font=self.font(14, "bold"), **kwargs,
         )
 
     def _ghost_button(self, parent, text, command, width=130, height=38, **kwargs):
@@ -672,7 +793,7 @@ class BaseMixin:
         return ctk.CTkButton(
             parent, text=text, command=command, width=width, height=height, corner_radius=10,
             fg_color=p["ACCENT_SOFT"], hover_color=p["ACCENT_SOFT_HOVER"], text_color=p["ACCENT_LIGHT"],
-            font=self.font(13, "bold"), **kwargs,
+            border_width=1, border_color=p["ACCENT_EDGE"], font=self.font(13, "bold"), **kwargs,
         )
 
     def _make_lang_theme_controls(self, parent, compact=False):

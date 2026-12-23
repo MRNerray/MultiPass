@@ -51,10 +51,12 @@ class MainMixin:
     def _build_header(self):
         p = self.p
         tr = self.tr
-        top = ctk.CTkFrame(self, fg_color="transparent")
+        top = ctk.CTkFrame(self, fg_color=p["SURFACE"], corner_radius=18, border_width=1, border_color=p["BORDER_HI"])
         top.pack(fill="x", padx=28, pady=(8, 12))
-        ctk.CTkLabel(top, text=tr("greeting", name=self.user_name), font=self.font(14), text_color=p["MUTED"]).pack(side="left")
-        right = ctk.CTkFrame(top, fg_color="transparent")
+        inner = ctk.CTkFrame(top, fg_color="transparent")
+        inner.pack(fill="x", padx=16, pady=8)
+        ctk.CTkLabel(inner, text=tr("greeting", name=self.user_name), font=self.font(14), text_color=p["MUTED"]).pack(side="left")
+        right = ctk.CTkFrame(inner, fg_color="transparent")
         right.pack(side="right")
         self._ghost_button(right, tr("btn_lock"), self.lock, width=128, height=36).pack(side="right")
         self.settings_btn = self._ghost_button(right, "⚙  " + tr("btn_settings"), self.open_settings, width=164, height=36)
@@ -63,10 +65,11 @@ class MainMixin:
     def _build_sidebar(self, body):
         p = self.p
         tr = self.tr
-        side = ctk.CTkFrame(body, fg_color=p["SURFACE"], corner_radius=20, border_width=1, border_color=p["BORDER"])
+        side = ctk.CTkFrame(body, fg_color=p["SURFACE"], corner_radius=20, border_width=1, border_color=p["BORDER_HI"])
         side.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
+        self._glass_shine(side, height=3).pack(fill="x", padx=16, pady=(12, 0))
         inner = ctk.CTkFrame(side, fg_color="transparent")
-        inner.pack(fill="both", expand=True, padx=18, pady=18)
+        inner.pack(fill="both", expand=True, padx=18, pady=(10, 18))
         head = ctk.CTkFrame(inner, fg_color="transparent")
         head.pack(fill="x")
         ctk.CTkLabel(head, text=tr("entries_title"), font=self.font(17, "bold"), text_color=p["TEXT"]).pack(side="left")
@@ -90,10 +93,11 @@ class MainMixin:
     def _build_editor(self, body):
         p = self.p
         tr = self.tr
-        editor = ctk.CTkFrame(body, fg_color=p["SURFACE"], corner_radius=20, border_width=1, border_color=p["BORDER"])
+        editor = ctk.CTkFrame(body, fg_color=p["SURFACE"], corner_radius=20, border_width=1, border_color=p["BORDER_HI"])
         editor.grid(row=0, column=1, sticky="nsew")
+        self._glass_shine(editor, height=3).pack(fill="x", padx=24, pady=(14, 0))
         inner = ctk.CTkFrame(editor, fg_color="transparent")
-        inner.pack(fill="both", expand=True, padx=30, pady=24)
+        inner.pack(fill="both", expand=True, padx=30, pady=(12, 24))
         head = ctk.CTkFrame(inner, fg_color="transparent")
         head.pack(fill="x")
         self.editor_title = ctk.CTkLabel(head, text=tr("editor_title"), font=self.font(24, "bold"), text_color=p["TEXT"])
