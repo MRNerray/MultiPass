@@ -213,7 +213,7 @@ def build_steps(parent, steps, current, p):
 class Dropdown(ctk.CTkFrame):
     """Компактный выпадающий список в стиле установщика (замена CTkComboBox)."""
 
-    def __init__(self, parent, values, value="", command=None, width=150, height=32, p=None, radius=10):
+    def __init__(self, parent, values, value="", command=None, width=150, height=32, p=None, radius=10, placeholder="Search"):
         p = p or DARK
         super().__init__(
             parent, fg_color=p["SURFACE_HI"], border_width=1, border_color=p["BORDER"],
@@ -225,6 +225,7 @@ class Dropdown(ctk.CTkFrame):
         self._command = command
         self._enabled = True
         self._popup = None
+        self._placeholder = placeholder
         self.pack_propagate(False)
         self._label = ctk.CTkLabel(self, text=value, anchor="w", text_color=p["TEXT"], font=font(12))
         self._label.pack(side="left", fill="x", expand=True, padx=(10, 2))
@@ -274,7 +275,8 @@ class Dropdown(ctk.CTkFrame):
         w = max(self.winfo_width(), 170)
         row_h = 36
         visible = min(max(len(self._values), 1), 8)
-        h = visible * row_h + 12
+        searchable = len(self._values) > 12
+        h = visible * row_h + 12 + (44 if searchable else 0)
         x = self.winfo_rootx()
         y = self.winfo_rooty() + self.winfo_height() + 4
         if y + h > self.winfo_screenheight() - 40:
@@ -282,27 +284,56 @@ class Dropdown(ctk.CTkFrame):
         popup.geometry(f"{w}x{h}+{max(x, 0)}+{max(y, 0)}")
         inner = ctk.CTkFrame(popup, fg_color=p["SURFACE_HI"], corner_radius=0)
         inner.pack(fill="both", expand=True, padx=1, pady=1)
+        search_var = None
+        entry = None
+        if searchable:
+            search_var = tk.StringVar(master=popup)
+            entry = ctk.CTkEntry(
+                inner, textvariable=search_var, placeholder_text=self._placeholder, height=30,
+                corner_radius=8, fg_color=p["SURFACE"], border_width=1, border_color=p["BORDER"],
+                text_color=p["TEXT"], placeholder_text_color=p["MUTED"], font=font(12),
+            )
+            entry.pack(fill="x", padx=6, pady=(6, 2))
+            entry.bind("<Escape>", lambda _e: self._close())
         sf = ctk.CTkScrollableFrame(
             inner, fg_color=p["SURFACE_HI"], corner_radius=0,
             scrollbar_fg_color=p["SURFACE_HI"], scrollbar_button_color=p["BORDER"],
             scrollbar_button_hover_color=p["BORDER_HI"],
         )
         sf.pack(fill="both", expand=True, padx=2, pady=2)
+        rows = []
         for item in self._values:
             selected = item == self._value
-            ctk.CTkButton(
+            button = ctk.CTkButton(
                 sf, text=item, anchor="w", height=32, corner_radius=8,
                 fg_color=p["ACCENT_SOFT"] if selected else "transparent",
                 hover_color=p["ACCENT_SOFT_HOVER"] if selected else p["ACCENT_SOFT"],
                 text_color=p["ACCENT_LIGHT"] if selected else p["TEXT"],
                 font=font(12), command=lambda v=item: self._pick(v),
-            ).pack(fill="x", pady=2, padx=2)
+            )
+            button.pack(fill="x", pady=2, padx=2)
+            rows.append((item, button))
+        if searchable:
+            def _filter(*_args):
+                needle = search_var.get().strip().lower()
+                for item, button in rows:
+                    if needle and needle not in item.lower():
+                        button.pack_forget()
+                    else:
+                        button.pack(fill="x", pady=2, padx=2)
+                try:
+                    sf._parent_canvas.yview_moveto(0)
+                except Exception:
+                    pass
+            search_var.trace_add("write", _filter)
         popup.bind("<Escape>", lambda _e: self._close())
         popup.bind("<ButtonPress-1>", self._outside_click)
         self._popup = popup
         popup.update_idletasks()
         try:
             popup.focus_force()
+            if entry is not None:
+                entry.focus_set()
         except Exception:
             pass
 
@@ -359,3 +390,4 @@ class GradientProgress(tk.Canvas):
             self.create_line(x, self._bh / 2, x + (end - start) / steps + 1, self._bh / 2, width=self._bh, fill=color)
         self.create_oval(start - pad, 0, start + pad, self._bh, outline="", fill=self._p["ACCENT"])
         self.create_oval(end - pad, 0, end + pad, self._bh, outline="", fill=self._p["ACCENT_LIGHT"])
+
