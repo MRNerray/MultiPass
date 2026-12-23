@@ -386,6 +386,19 @@
     .totop{transition:none !important}
   }
 
+  /* ---------- custom cursor ---------- */
+  .cur-dot, .cur-ring{display:none; position:fixed; left:0; top:0; z-index:100; pointer-events:none; border-radius:50%;
+    opacity:0; transform:translate3d(-100px, -100px, 0) translate(-50%, -50%);
+    transition:width .2s ease, height .2s ease, border-color .2s ease, background-color .2s ease, opacity .2s ease}
+  @media (pointer: fine){
+    html.has-cursor, html.has-cursor *{cursor:none !important}
+    html.has-cursor .cur-dot, html.has-cursor .cur-ring{display:block; opacity:1}
+  }
+  .cur-dot{width:6px; height:6px; background:var(--accent); box-shadow:0 0 10px color-mix(in srgb, var(--accent) 80%, transparent)}
+  .cur-ring{width:30px; height:30px; border:1.5px solid color-mix(in srgb, var(--accent) 75%, transparent)}
+  .cur-ring.hover{width:50px; height:50px; border-color:var(--accent-2); background:color-mix(in srgb, var(--accent) 12%, transparent)}
+  .cur-ring.down{width:20px; height:20px; background:color-mix(in srgb, var(--accent) 28%, transparent)}
+
 </style>
 </head>
 <body>
@@ -786,6 +799,8 @@ multipass.exe
 </button>
 <div class="toast" id="eeToast" role="status" aria-live="polite"></div>
 <span id="eeState" hidden>ny:off</span>
+<div class="cur-dot" id="curDot" aria-hidden="true"></div>
+<div class="cur-ring" id="curRing" aria-hidden="true"></div>
 
 <script>
 (function () {
@@ -2477,6 +2492,54 @@ multipass.exe
     partyBuf = (partyBuf + k).slice(-5);
     if (partyBuf === "party") { partyBuf = ""; partyRain(); }
   });
+
+  /* ---------- custom cursor ---------- */
+  var finePointer = false;
+  try { finePointer = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches); } catch (e) {}
+  var curDot = document.getElementById("curDot");
+  var curRing = document.getElementById("curRing");
+  if (finePointer && curDot && curRing) {
+    document.documentElement.classList.add("has-cursor");
+    var curX = -100, curY = -100, ringX = -100, ringY = -100, curRaf = null;
+    var curSetDot = function (x, y) {
+      curDot.style.transform = "translate3d(" + x + "px," + y + "px,0) translate(-50%,-50%)";
+    };
+    var curSetRing = function (x, y) {
+      curRing.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)";
+    };
+    function curTick() {
+      ringX += (curX - ringX) * 0.22;
+      ringY += (curY - ringY) * 0.22;
+      curSetRing(ringX, ringY);
+      if (Math.abs(curX - ringX) > 0.4 || Math.abs(curY - ringY) > 0.4) {
+        curRaf = requestAnimationFrame(curTick);
+      } else {
+        curRaf = null;
+      }
+    }
+    document.addEventListener("pointermove", function (e) {
+      curX = e.clientX; curY = e.clientY;
+      curSetDot(curX, curY);
+      if (reduceMotion) {
+        ringX = curX; ringY = curY; curSetRing(ringX, ringY);
+      } else if (!curRaf) {
+        curRaf = requestAnimationFrame(curTick);
+      }
+    }, { passive: true });
+    document.addEventListener("pointerover", function (e) {
+      var t = e.target;
+      var hit = t && t.closest ? t.closest("a, button, .chip, .card, summary, .tab, [role=tab]") : null;
+      if (hit) curRing.classList.add("hover"); else curRing.classList.remove("hover");
+    });
+    document.addEventListener("pointerdown", function () { curRing.classList.add("down"); });
+    document.addEventListener("pointerup", function () { curRing.classList.remove("down"); });
+    document.addEventListener("mouseleave", function () {
+      curDot.style.opacity = "0"; curRing.style.opacity = "0";
+    });
+    document.addEventListener("mouseenter", function () {
+      curDot.style.opacity = "1"; curRing.style.opacity = "1";
+    });
+  }
 
   applyLang(initial);
 
