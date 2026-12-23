@@ -1757,7 +1757,7 @@ multipass.exe
     }
   }
 
-  var konamiSeq = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+  var konamiSeq = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown"];
   var konamiPos = 0;
   var mpBuf = "";
 
@@ -1776,8 +1776,8 @@ multipass.exe
       konamiPos = got === konamiSeq[0] ? 1 : 0;
     }
     if (key.length === 1 && /[a-zA-Zа-яА-ЯёЁ]/.test(key)) {
-      mpBuf = (mpBuf + key.toLowerCase()).slice(-24);
-      if (mpBuf.slice(-9) === "multipass") {
+      mpBuf = (mpBuf + key.toLowerCase()).slice(-8);
+      if (mpBuf.slice(-2) === "mp") {
         mpBuf = "";
         eeMultipass();
       }
@@ -1790,9 +1790,9 @@ multipass.exe
   if (mockFoot) {
     mockFoot.addEventListener("click", function () {
       var now = Date.now();
-      if (now - lockLast <= 1600) lockClicks += 1; else lockClicks = 1;
+      if (now - lockLast <= 2000) lockClicks += 1; else lockClicks = 1;
       lockLast = now;
-      if (lockClicks >= 3) {
+      if (lockClicks >= 2) {
         lockClicks = 0;
         eeShowToast(t("ee.lock"));
         var mock = document.querySelector(".mock");
@@ -1811,9 +1811,9 @@ multipass.exe
       var name = this.getAttribute("data-theme-btn");
       if (name === "midnight") {
         var now = Date.now();
-        if (now - midnightLast <= 2500) midnightClicks += 1; else midnightClicks = 1;
+        if (now - midnightLast <= 3000) midnightClicks += 1; else midnightClicks = 1;
         midnightLast = now;
-        if (midnightClicks >= 5) {
+        if (midnightClicks >= 3) {
           midnightClicks = 0;
           setNY(!nyActive);
         }
@@ -1827,7 +1827,7 @@ multipass.exe
   try {
     if (window.console && console.log) {
       console.log("%cMultiPass ❄", "color:#A78BFA;font-weight:700;font-size:14px");
-      console.log("Ищете пасхалки? ↑ ↑ ↓ ↓ ← → ← → B A · набрать «multipass» · 3 клика по строке хранилища · 5 кликов по чипу Midnight.\nLooking for easter eggs? ↑ ↑ ↓ ↓ ← → ← → B A · type “multipass” · click the vault line 3 times · click Midnight 5 times.");
+      console.log("Ищете пасхалки? ↑ ↑ ↓ ↓ · набрать «mp» · 2 клика по строке хранилища · 3 клика по чипу Midnight.\nLooking for easter eggs? ↑ ↑ ↓ ↓ · type “mp” · double-click the vault line · click Midnight 3 times.");
     }
   } catch (e) {}
 
