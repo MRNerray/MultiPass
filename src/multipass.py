@@ -31,6 +31,7 @@ class MultiPassApp(AuthMixin, MainMixin, DialogsMixin, BaseMixin, ctk.CTk):
         settings = load_settings()
         self.lang = settings["lang"]
         self.theme = settings["theme"]
+        self.new_year = bool(settings.get("new_year", False))
         self.tr = Translator(self.lang)
         self.p = theme.palette(self.theme)
         super().__init__(fg_color=self.p["BG"])
@@ -67,6 +68,9 @@ class MultiPassApp(AuthMixin, MainMixin, DialogsMixin, BaseMixin, ctk.CTk):
         self._drag_offset = None
         self._cursor_shape = "arrow"
         self._popup = None
+        self._ny_job = None
+        self._ny_canvas = None
+        self._ny_bulbs = []
         self._window_bar = None
         self._min_btn = None
         self._max_btn = None

@@ -30,9 +30,20 @@ class DialogsMixin:
             body, text=tr("settings_sub"), font=self.font(12), text_color=p["MUTED"], anchor="w", justify="left", wraplength=560,
         ).pack(fill="x", pady=(4, 16))
 
+        app_head = ctk.CTkFrame(body, fg_color="transparent")
+        app_head.pack(fill="x")
         ctk.CTkLabel(
-            body, text=tr("sec_appearance"), font=self.font(11, "bold", mono=True), text_color=p["ACCENT_LIGHT"], anchor="w",
-        ).pack(fill="x")
+            app_head, text=tr("sec_appearance"), font=self.font(11, "bold", mono=True), text_color=p["ACCENT_LIGHT"], anchor="w",
+        ).pack(side="left")
+        ny_active = bool(getattr(self, "new_year", False))
+        ny_text = "🎄 " + tr("ny_exit" if ny_active else "ny_enter")
+        ny_btn = ctk.CTkButton(
+            app_head, text=ny_text, command=lambda: self._settings_new_year(win),
+            height=26, corner_radius=9, width=250,
+            fg_color=p["ACCENT_SOFT"], hover_color=p["ACCENT_SOFT_HOVER"],
+            text_color=p["ACCENT_LIGHT"], font=self.font(11, "bold"), border_width=0,
+        )
+        ny_btn.pack(side="right")
         grid = ctk.CTkFrame(body, fg_color="transparent")
         grid.pack(fill="x", pady=(8, 16))
         for index, theme_id in enumerate(theme.THEME_ORDER):
@@ -125,8 +136,16 @@ class DialogsMixin:
             pass
         self.lang = code
         self.tr = Translator(code)
-        save_settings({"lang": self.lang, "theme": self.theme})
+        save_settings({"lang": self.lang, "theme": self.theme, "new_year": getattr(self, "new_year", False)})
         self._rebuild_ui()
+        self.after(30, self.open_settings)
+
+    def _settings_new_year(self, win):
+        try:
+            win.destroy()
+        except Exception:
+            pass
+        self._set_new_year(not getattr(self, "new_year", False))
         self.after(30, self.open_settings)
 
     def _settings_run(self, action, win):

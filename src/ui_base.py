@@ -1,5 +1,6 @@
 import ctypes
 import ctypes.wintypes as wt
+import math
 import os
 import tkinter as tk
 
@@ -8,7 +9,7 @@ import customtkinter as ctk
 from i18n import LANGS, Translator
 from paths import ICON_PATH
 from settings import save_settings
-from theme import base_mode, load_icon_image, make_font
+from theme import base_mode, lerp_color, load_icon_image, make_font
 
 MIN_WIDTH, MIN_HEIGHT = 1060, 720
 CORNER_RADIUS = 16
@@ -156,6 +157,7 @@ class BaseMixin:
 
     def _clear(self):
         self._close_popup()
+        self._stop_new_year()
         for widget in self.winfo_children():
             widget.destroy()
         self._bg_label = None
@@ -216,7 +218,8 @@ class BaseMixin:
         w = max(int(width or anchor.winfo_width()), min_width)
         row_h = 36
         visible = min(max(len(values), 1), 8)
-        h = visible * row_h + 12
+        searchable = len(values) > 12
+        h = visible * row_h + 12 + (44 if searchable else 0)
         x = anchor.winfo_rootx()
         y = anchor.winfo_rooty() + anchor.winfo_height() + 4
         if y + h > self.winfo_screenheight() - 40:
@@ -224,12 +227,24 @@ class BaseMixin:
         popup.geometry(f"{w}x{h}+{max(x, 0)}+{max(y, 0)}")
         inner = ctk.CTkFrame(popup, fg_color=p["SURFACE_HI"], corner_radius=0, border_width=0)
         inner.pack(fill="both", expand=True, padx=1, pady=1)
+        search_var = None
+        entry = None
+        if searchable:
+            search_var = tk.StringVar(master=popup)
+            entry = ctk.CTkEntry(
+                inner, textvariable=search_var, placeholder_text=self.tr("search_label"), height=30,
+                corner_radius=8, fg_color=p["INPUT"], border_width=1, border_color=p["BORDER"],
+                text_color=p["TEXT"], placeholder_text_color=p["MUTED"], font=self.font(12),
+            )
+            entry.pack(fill="x", padx=6, pady=(6, 2))
+            entry.bind("<Escape>", lambda _e: self._close_popup())
         sf = ctk.CTkScrollableFrame(
             inner, fg_color=p["SURFACE_HI"], corner_radius=0,
             scrollbar_fg_color=p["SURFACE_HI"], scrollbar_button_color=p["BORDER"],
             scrollbar_button_hover_color=p["BORDER_HI"],
         )
         sf.pack(fill="both", expand=True, padx=2, pady=2)
+        rows = []
         for item in values:
             selected = item == current
             button = ctk.CTkButton(
@@ -240,11 +255,27 @@ class BaseMixin:
                 font=self.font(12), command=lambda v=item: self._pick_popup(v),
             )
             button.pack(fill="x", pady=2, padx=2)
+            rows.append((item, button))
+        if searchable:
+            def _filter(*_args):
+                needle = search_var.get().strip().lower()
+                for item, button in rows:
+                    if needle and needle not in item.lower():
+                        button.pack_forget()
+                    else:
+                        button.pack(fill="x", pady=2, padx=2)
+                try:
+                    sf._parent_canvas.yview_moveto(0)
+                except Exception:
+                    pass
+            search_var.trace_add("write", _filter)
         popup.bind("<Escape>", lambda _e: self._close_popup())
         self._popup = {"window": popup, "anchor": anchor, "on_pick": on_pick}
         popup.update_idletasks()
         try:
             popup.focus_force()
+            if entry is not None:
+                entry.focus_set()
         except Exception:
             pass
 
@@ -257,6 +288,152 @@ class BaseMixin:
         self._bg_image = None
         self._bg_w = self.winfo_width()
         self._bg_h = self.winfo_height()
+
+    # --- new year mode ---------------------------------------------------------
+
+    def _stop_new_year(self):
+        job = getattr(self, "_ny_job", None)
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except Exception:
+                pass
+        self._ny_job = None
+        self._ny_canvas = None
+        self._ny_bulbs = []
+
+    def _build_new_year_strip(self):
+        self._stop_new_year()
+        if not getattr(self, "new_year", False):
+            return None
+        p = self.p
+        canvas = tk.Canvas(self, height=56, bg=p["BG"], highlightthickness=0, bd=0)
+        canvas.pack(fill="x", padx=0, pady=0)
+        self._ny_canvas = canvas
+        canvas.bind("<Configure>", lambda e: self._draw_new_year(e.width, e.height))
+        self._ny_job = self.after(520, self._ny_twinkle)
+        return canvas
+
+    def _draw_new_year(self, width, height):
+        canvas = getattr(self, "_ny_canvas", None)
+        if canvas is None:
+            return
+        try:
+            if not canvas.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        w = max(int(width or canvas.winfo_width()), 40)
+        h = max(int(height or 56), 40)
+        p = self.p
+        bg = p["BG"]
+        canvas.configure(bg=bg)
+        canvas.delete("all")
+        wire = "#3F6B52"
+        wire_hi = "#6E9A76"
+        swags = max(3, w // 380)
+        seg = w / swags
+        self._ny_bulbs = []
+        bulb_colors = ["#FFD166", "#FF6B6B", "#4ADE80", "#7DD3FC", "#F0ABFC", "#FB923C"]
+
+        def wire_points(x0, x1):
+            pts = []
+            for k in range(25):
+                t = k / 24
+                x = x0 + (x1 - x0) * t
+                y = 8 + 20 * math.sin(math.pi * t)
+                pts.extend((x, y))
+            return pts
+
+        for s_index in range(swags):
+            x0 = s_index * seg
+            x1 = (s_index + 1) * seg
+            pts = wire_points(x0, x1)
+            canvas.create_line(*pts, fill="#172B3C", width=5, smooth=True, capstyle="round")
+            canvas.create_line(*pts, fill=wire, width=2, smooth=True, capstyle="round")
+            canvas.create_line(*pts, fill=wire_hi, width=1, smooth=True, capstyle="round")
+            count = 7 if seg >= 260 else 6
+            for i in range(count):
+                t = (i + 0.5) / count
+                x = x0 + seg * t
+                wy = 8 + 20 * math.sin(math.pi * t)
+                cap_y = wy + 2
+                color = bulb_colors[(s_index * 3 + i) % len(bulb_colors)]
+                cy = cap_y + 8
+                canvas.create_line(x, wy, x, cap_y + 1, fill=wire_hi, width=1)
+                h1 = canvas.create_oval(x - 9, cy - 9, x + 9, cy + 9, fill=lerp_color(bg, color, 0.10), outline="")
+                h2 = canvas.create_oval(x - 5.5, cy - 5.5, x + 5.5, cy + 5.5, fill=lerp_color(bg, color, 0.30), outline="")
+                canvas.create_rectangle(x - 2.5, cap_y, x + 2.5, cap_y + 3, fill="#9A8350", outline="")
+                bulb = canvas.create_oval(
+                    x - 3.2, cy - 3.2, x + 3.2, cy + 3.2, fill=color,
+                    outline=lerp_color(color, "#FFFFFF", 0.4), width=1,
+                )
+                self._ny_bulbs.append({
+                    "h1": h1, "h2": h2, "bulb": bulb, "color": color,
+                    "phase": (s_index * 2 + i) % 6,
+                })
+
+        def swag_y(x):
+            s_index = min(max(int(x // seg), 0), swags - 1)
+            t = (x - s_index * seg) / seg
+            return 8 + 20 * math.sin(math.pi * max(0.0, min(1.0, t)))
+
+        ball_colors = ["#E63946", "#F4C542", "#2EC4B6", "#7C5CE0", "#F97316", "#38BDF8"]
+        for index, frac in enumerate((0.07, 0.23, 0.41, 0.61, 0.78, 0.93)):
+            x = w * frac
+            wy = swag_y(x)
+            drop = 8 + (index % 3) * 3
+            r = 7.5 + (index % 2)
+            cy = min(wy + drop + r, h - r - 2)
+            color = ball_colors[index % len(ball_colors)]
+            canvas.create_line(x, wy, x, cy - r - 5, fill="#D8C690", width=1)
+            canvas.create_rectangle(x - 3, cy - r - 5, x + 3, cy - r - 1, fill="#D4AF37", outline="#8A6D1F")
+            canvas.create_oval(x - 1.5, cy - r - 8, x + 1.5, cy - r - 4, outline="#D4AF37", width=1)
+            canvas.create_oval(x - r, cy - r, x + r, cy + r, fill=lerp_color(color, "#000000", 0.28), outline="")
+            canvas.create_oval(x - r + 1, cy - r + 0.5, x + r - 1, cy + r - 1, fill=color, outline="")
+            canvas.create_oval(
+                x - r * 0.58, cy - r * 0.66, x - r * 0.05, cy - r * 0.14,
+                fill=lerp_color(color, "#FFFFFF", 0.58), outline="",
+            )
+            canvas.create_text(
+                x + r * 0.25, cy + r * 0.25, text="✦",
+                fill=lerp_color(color, "#FFFFFF", 0.75), font=("Segoe UI", 6),
+            )
+
+        sparkle = [("❄", 0.02, 0.26), ("✦", 0.14, 0.72), ("❄", 0.31, 0.22), ("✦", 0.49, 0.80),
+                   ("❄", 0.67, 0.24), ("✦", 0.83, 0.74), ("❄", 0.97, 0.28)]
+        for symbol, fx, fy in sparkle:
+            canvas.create_text(
+                w * fx, h * fy, text=symbol, fill="#BFE9FF" if symbol == "❄" else "#FFE08A",
+                font=("Segoe UI", 9 if symbol == "❄" else 7),
+            )
+
+    def _ny_twinkle(self, step=0):
+        self._ny_job = None
+        canvas = getattr(self, "_ny_canvas", None)
+        if not getattr(self, "new_year", False) or canvas is None:
+            return
+        try:
+            if not canvas.winfo_exists():
+                return
+            bg = self.p["BG"]
+            for index, info in enumerate(self._ny_bulbs):
+                color = info["color"]
+                lit = ((step + info["phase"]) % 5) not in (1, 2)
+                if lit:
+                    bulb_color = color
+                    h1_color = lerp_color(bg, color, 0.18)
+                    h2_color = lerp_color(bg, color, 0.45)
+                else:
+                    bulb_color = lerp_color(bg, color, 0.5)
+                    h1_color = lerp_color(bg, color, 0.04)
+                    h2_color = lerp_color(bg, color, 0.12)
+                canvas.itemconfigure(info["bulb"], fill=bulb_color)
+                canvas.itemconfigure(info["h1"], fill=h1_color)
+                canvas.itemconfigure(info["h2"], fill=h2_color)
+            self._ny_job = self.after(520, lambda: self._ny_twinkle(step + 1))
+        except tk.TclError:
+            self._ny_job = None
 
     def _on_configure(self, event):
         if event.widget is not self:
@@ -435,7 +612,8 @@ class BaseMixin:
             icon_label = ctk.CTkLabel(left, image=self._icon_small, text="")
             icon_label.pack(side="left", padx=(0, 8))
             draggable.append(icon_label)
-        brand = ctk.CTkLabel(left, text="MultiPass", font=self.font(14, "bold"), text_color=p["TEXT"])
+        brand_text = "MultiPass ❄" if getattr(self, "new_year", False) else "MultiPass"
+        brand = ctk.CTkLabel(left, text=brand_text, font=self.font(14, "bold"), text_color=p["TEXT"])
         brand.pack(side="left")
         tag = ctk.CTkLabel(left, text="by Critica", font=self.font(11, mono=True), text_color=p["MUTED"])
         tag.pack(side="left", padx=(6, 0))
@@ -454,6 +632,7 @@ class BaseMixin:
         self._max_btn.pack(side="left", padx=(0, 2))
         self._close_btn = self._window_button(right, "✕", self._close_window, close=True)
         self._close_btn.pack(side="left")
+        self._build_new_year_strip()
         return bar
 
     def _make_entry(self, parent, variable, width=420, placeholder=None, show=None, height=44):
@@ -522,13 +701,22 @@ class BaseMixin:
                 if code != self.lang:
                     self.lang = code
                     self.tr = Translator(code)
-                    save_settings({"lang": self.lang, "theme": self.theme})
+                    save_settings({"lang": self.lang, "theme": self.theme, "new_year": getattr(self, "new_year", False)})
                     self._rebuild_ui()
                 return
 
     def _set_theme(self, theme_id):
+        if getattr(self, "new_year", False) and theme_id != "midnight":
+            self.new_year = False
         self.theme = theme_id
-        save_settings({"lang": self.lang, "theme": self.theme})
+        save_settings({"lang": self.lang, "theme": self.theme, "new_year": getattr(self, "new_year", False)})
+        self._rebuild_ui()
+
+    def _set_new_year(self, enabled):
+        self.new_year = bool(enabled)
+        if self.new_year:
+            self.theme = "midnight"
+        save_settings({"lang": self.lang, "theme": self.theme, "new_year": self.new_year})
         self._rebuild_ui()
 
     def _toggle_theme(self):
