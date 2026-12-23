@@ -1,19 +1,19 @@
-# MultiPass by Critica
+﻿# MultiPass by Critica
 
 **A local password manager for Windows** that keeps logins and passwords in a single encrypted file on your computer — no cloud, no accounts, no subscriptions.
 
-**Project website:** https://mrnerray.github.io/MultiPass/ 
+**Project website:** https://mrnerray.github.io/MultiPass/ — the page source is [docs/index.html](docs/index.html) (a single self-contained HTML file)
 
 [Русская версия](README.ru.md)
 
 ---
 
-## What's new in 1.1
+## What's new in 1.1.2
 
 - **New Year mode** — a small **«🎄 Switch to New Year mode»** button in the Settings window, to the right of the «Color theme» heading (translated into all 241 interface languages). Clicking it turns on the Midnight theme and adds a festive garland under the window header: blinking lights, Christmas-tree baubles with highlights and snowflakes; the window title becomes «MultiPass ❄»
 - Clicking the button again (**«🎄 Exit New Year mode»**) removes the decorations; Midnight stays on. Selecting any other theme turns the mode off automatically
 - The state is saved in `data/settings.json` (`new_year`)
-- Version bumped to **1.1.0** — metadata of `multipass.exe` and `multipass-cli.exe`, the «MultiPass 1.1» label in the installer and uninstaller, and the version string in the setup window
+- Version bumped to **1.1.2** — metadata of `multipass.exe` and `multipass-cli.exe`, the «MultiPass 1.1.2» label in the installer and uninstaller, and the version string in the setup window
 
 ## What's new in 1.0
 
@@ -161,7 +161,7 @@ All data lives next to the executable (or the project root when run from source)
 - The vault file contains a 64-byte header (salt, nonce, MAC) followed by the ciphertext; both are authenticated, so a wrong password or a tampered file is rejected.
 - On Windows the vault, backups and export files are marked hidden.
 - This is a local, offline tool: it does not sync, does not phone home and does not store any data outside the project folder.
-- The vault file contains a 64-byte header (salt, nonce, MAC) followed by the ciphertext; both are authenticated, so a wrong password or a tampered file is rejected.
-- On Windows the vault, backups and export files are marked hidden.
-- This is a local, offline tool: it does not sync, does not phone home and does not store any data outside the project folder.
 
+## License
+
+Add a `LICENSE` file before publishing. © Critica.
