@@ -358,6 +358,34 @@
     #sprog{transition:none !important}
   }
 
+  /* ---------- more fun ---------- */
+  .hero-sparks{position:absolute; inset:0; pointer-events:none; overflow:hidden}
+  .hero-sparks i{position:absolute; width:4px; height:4px; border-radius:50%; background:var(--accent-2);
+    opacity:0; box-shadow:0 0 10px 2px color-mix(in srgb, var(--accent-2) 60%, transparent);
+    animation:sparkTwinkle 4.6s ease-in-out infinite}
+  .hero-sparks i:nth-child(1){left:8%; top:26%; animation-delay:.2s}
+  .hero-sparks i:nth-child(2){left:38%; top:12%; animation-delay:1.1s}
+  .hero-sparks i:nth-child(3){left:56%; top:72%; animation-delay:2.3s}
+  .hero-sparks i:nth-child(4){left:72%; top:20%; animation-delay:3.1s}
+  .hero-sparks i:nth-child(5){left:92%; top:52%; animation-delay:1.7s}
+  .hero-sparks i:nth-child(6){left:20%; top:74%; animation-delay:3.6s}
+  @keyframes sparkTwinkle{0%, 100%{opacity:0; transform:scale(.4)} 50%{opacity:.9; transform:scale(1)}}
+  .mock{animation:mockFloat 6.5s ease-in-out infinite alternate}
+  @keyframes mockFloat{from{translate:0 0}to{translate:0 -10px}}
+  .card:hover .card-ico{animation:icoPop .55s cubic-bezier(.2,.7,.2,1)}
+  @keyframes icoPop{0%{transform:scale(1) rotate(0)} 45%{transform:scale(1.14) rotate(-6deg)} 100%{transform:scale(1) rotate(0)}}
+  .totop{position:fixed; right:22px; bottom:22px; z-index:65; width:44px; height:44px; border-radius:50%;
+    display:grid; place-items:center; border:1px solid var(--border-hi); background:color-mix(in srgb, var(--surface) 88%, transparent);
+    color:var(--text); cursor:pointer; opacity:0; translate:0 14px; pointer-events:none; backdrop-filter:blur(10px);
+    transition:opacity .25s ease, translate .25s ease, border-color .2s, color .2s}
+  .totop.show{opacity:1; translate:0 0; pointer-events:auto}
+  .totop:hover{border-color:var(--accent); color:var(--accent); transform:translateY(-2px)}
+  .totop svg{width:18px; height:18px}
+  @media (prefers-reduced-motion: reduce){
+    .hero-sparks i, .mock, .card:hover .card-ico{animation:none !important}
+    .totop{transition:none !important}
+  }
+
 </style>
 </head>
 <body>
@@ -402,6 +430,7 @@
 
   <!-- HERO -->
   <section class="hero">
+    <div class="hero-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="wrap hero-grid">
       <div>
         <span class="kicker"><i></i><span data-i18n="hero.kicker">MultiPass 1.2.0 · Windows 10/11 · Linux</span></span>
@@ -499,6 +528,7 @@
           <li data-i18n="ee.hint2">Конами-код — <kbd>↑</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↓</kbd> на клавиатуре.</li>
           <li data-i18n="ee.hint3">Секретное слово — наберите <kbd>mp</kbd> на клавиатуре.</li>
           <li data-i18n="ee.hint4">Шутка с замком — двойной клик по строке «Хранилище зашифровано» в макете окна.</li>
+          <li data-i18n="ee.hint5">Секретное слово «party» — конфетти по всему экрану.</li>
         </ul>
       </details>
     </div>
@@ -751,6 +781,9 @@ multipass.exe
   </div>
 </footer>
 
+<button type="button" class="totop" id="toTop" aria-label="Наверх" data-i18n-aria="top.label">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+</button>
 <div class="toast" id="eeToast" role="status" aria-live="polite"></div>
 <span id="eeState" hidden>ny:off</span>
 
@@ -2047,7 +2080,7 @@ multipass.exe
   try {
     if (window.console && console.log) {
       console.log("%cMultiPass ❄", "color:#A78BFA;font-weight:700;font-size:14px");
-      console.log("Ищете пасхалки? ↑ ↑ ↓ ↓ · набрать «mp» · 2 клика по строке хранилища · 3 клика по чипу Midnight.\nLooking for easter eggs? ↑ ↑ ↓ ↓ · type “mp” · double-click the vault line · click Midnight 3 times.");
+      console.log("Ищете пасхалки? ↑ ↑ ↓ ↓ · набрать «mp» или «party» · 2 клика по строке хранилища · 3 клика по чипу Midnight.\nLooking for easter eggs? ↑ ↑ ↓ ↓ · type “mp” or “party” · double-click the vault line · click Midnight 3 times.");
     }
   } catch (e) {}
 
@@ -2095,6 +2128,7 @@ multipass.exe
       if (d[ck] != null) copyKeys[c].setAttribute("data-copy", d[ck]);
     }
     try { localStorage.setItem("mp-lang", code); } catch (e) {}
+    if (typeof mockTypeRestart === "function") mockTypeRestart();
   }
 
   var langBtn = document.getElementById("langBtn");
@@ -2336,6 +2370,113 @@ multipass.exe
       }
     });
   }
+
+  /* ---------- MultiPass site: more fun ---------- */
+  var MORE_TEXT = {
+    ru: { "ee.party": "Праздничный режим: конфетти!", "ee.hint5": "Секретное слово «party» — конфетти по всему экрану.", "top.label": "Наверх" },
+    en: { "ee.party": "Party mode: confetti!", "ee.hint5": "Secret word “party” — confetti across the whole screen.", "top.label": "Back to top" },
+    de: { "ee.party": "Party-Modus: Konfetti!", "ee.hint5": "Geheimwort „party“ — Konfetti über den ganzen Bildschirm.", "top.label": "Nach oben" },
+    fr: { "ee.party": "Mode fête : confettis !", "ee.hint5": "Mot secret « party » — des confettis sur tout l'écran.", "top.label": "Haut de page" },
+    es: { "ee.party": "¡Modo fiesta: confeti!", "ee.hint5": "Palabra secreta «party»: confeti por toda la pantalla.", "top.label": "Volver arriba" },
+    pt: { "ee.party": "Modo festa: confete!", "ee.hint5": "Palavra secreta «party» — confete pela tela inteira.", "top.label": "Voltar ao topo" },
+    zh: { "ee.party": "派对模式：彩纸飞舞！", "ee.hint5": "暗号「party」——全屏彩纸飞舞。", "top.label": "回到顶部" },
+    ja: { "ee.party": "パーティーモード：紙吹雪！", "ee.hint5": "合言葉「party」— 画面全体に紙吹雪。", "top.label": "ページの先頭へ" }
+  };
+  (function () {
+    for (var lk in MORE_TEXT) {
+      if (!I18N[lk]) continue;
+      for (var ek in MORE_TEXT[lk]) I18N[lk][ek] = MORE_TEXT[lk][ek];
+    }
+  })();
+
+  /* typewriter in the mock search field */
+  var mockSearchEl = document.querySelector('[data-i18n="mock.search"]');
+  var mockTypeTimer = null;
+  function mockTypeRestart() {
+    if (!mockSearchEl) return;
+    if (mockTypeTimer) clearTimeout(mockTypeTimer);
+    var placeholder = t("mock.search");
+    mockSearchEl.textContent = placeholder;
+    if (reduceMotion) return;
+    var examples = ["github.com", "bank.example.ru", "mail.example.com", "store.example.com"];
+    var ci = 0, pos = 0, dir = 1;
+    function step() {
+      var word = examples[ci % examples.length];
+      if (dir > 0) {
+        pos++;
+        mockSearchEl.textContent = word.slice(0, pos);
+        if (pos >= word.length) {
+          dir = -1;
+          mockTypeTimer = setTimeout(step, 1500);
+          return;
+        }
+        mockTypeTimer = setTimeout(step, 75 + Math.random() * 55);
+      } else {
+        pos--;
+        if (pos <= 0) {
+          mockSearchEl.textContent = placeholder;
+          ci++;
+          dir = 1;
+          mockTypeTimer = setTimeout(step, 1900);
+          return;
+        }
+        mockSearchEl.textContent = word.slice(0, pos);
+        mockTypeTimer = setTimeout(step, 38);
+      }
+    }
+    mockTypeTimer = setTimeout(step, 1500);
+  }
+  mockTypeRestart();
+
+  /* back-to-top button */
+  var toTopBtn = document.getElementById("toTop");
+  function updateToTop() {
+    if (!toTopBtn) return;
+    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    if (y > 600) toTopBtn.classList.add("show"); else toTopBtn.classList.remove("show");
+  }
+  window.addEventListener("scroll", updateToTop, { passive: true });
+  updateToTop();
+  if (toTopBtn) {
+    toTopBtn.addEventListener("click", function () {
+      try { window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }); }
+      catch (e) { window.scrollTo(0, 0); }
+    });
+  }
+
+  /* secret word "party" - confetti rain */
+  var partyBuf = "";
+  function partyRain() {
+    var colors = ["#A78BFA", "#7DD3FC", "#86EFAC", "#FCD34D", "#FCA5A5", "#F472B6"];
+    var n = reduceMotion ? 0 : 80;
+    var made = [];
+    for (var i = 0; i < n; i++) {
+      (function (k) {
+        var el = document.createElement("i");
+        el.className = "pw-conf party-conf";
+        el.style.left = (Math.random() * 100).toFixed(1) + "vw";
+        el.style.top = "-24px";
+        el.style.background = colors[k % colors.length];
+        el.style.setProperty("--dx", (Math.random() * 140 - 70).toFixed(0) + "px");
+        el.style.setProperty("--dy", (window.innerHeight + 90) + "px");
+        el.style.setProperty("--r", (Math.random() * 900 - 450).toFixed(0) + "deg");
+        el.style.animationDuration = (1.5 + Math.random() * 1.3).toFixed(2) + "s";
+        document.body.appendChild(el);
+        made.push(el);
+      })(i);
+    }
+    if (made.length) setTimeout(function () {
+      for (var i = 0; i < made.length; i++) if (made[i].parentNode) made[i].parentNode.removeChild(made[i]);
+    }, 3200);
+    if (typeof eeShowToast === "function") eeShowToast(t("ee.party"));
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = (e.key || "").toLowerCase();
+    if (!k || k.length !== 1) return;
+    partyBuf = (partyBuf + k).slice(-5);
+    if (partyBuf === "party") { partyBuf = ""; partyRain(); }
+  });
 
   applyLang(initial);
 
