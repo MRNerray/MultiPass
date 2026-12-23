@@ -6,6 +6,8 @@
 
 **Releases:** https://github.com/MRNerray/MultiPass/releases — ready Windows builds, the Linux archive and source archives
 
+**Channels:** [VK Video](https://vkvideo.ru/@club244495332) · [MAX](https://max.ru/join/L11YEkfwF6BXE8D17MwyvMmBgjnSTQRrNBbBO6kBYpw) — project news and videos
+
 [Русская версия](README.ru.md)
 
 ---
