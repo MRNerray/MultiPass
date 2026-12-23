@@ -1,4 +1,4 @@
-Site MultiPass - https://mrnerray.github.io/MultiPass/#features
+Site MultiPass - https://mrnerray.github.io/MultiPass/
 
 # MultiPass by Critica
 
