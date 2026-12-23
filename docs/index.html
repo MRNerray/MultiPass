@@ -513,7 +513,7 @@
           <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 20h8"/></svg></div>
           <div>
             <h3 data-i18n="f8.t">Установщик и деинсталлятор для Windows</h3>
-            <p data-i18n="f8.d">Готовая сборка не требует Python: скачайте установщик или запустите <code>multipass.exe</code> и <code>multipass-cli.exe</code> из папки <code>dist-final</code>. Старое текстовое хранилище <code>data/multipass.txt</code> автоматически преобразуется в зашифрованное при первом сохранении.</p>
+            <p data-i18n="f8.d">Готовая сборка не требует Python: скачайте установщик или запустите <code>multipass.exe</code> и <code>multipass-cli.exe</code> из папки <code>Windows</code>. Старое текстовое хранилище <code>data/multipass.txt</code> автоматически преобразуется в зашифрованное при первом сохранении.</p>
           </div>
         </article>
                 <article class="card full">
@@ -533,7 +533,7 @@
         <article class="card">
           <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 21h8M12 18v3"/><path d="M8 10l2 2-2 2M12 14h4"/></svg></div>
           <h3 data-i18n="lx.t">Linux-версия</h3>
-          <p data-i18n="lx.d">Отдельная папка <code>Desktop\MultiPass\Linux</code> с исходниками и скриптами <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code>, <code>build_linux.sh</code>. Нативная оконная рамка Linux, тема Linux в стиле Yaru, шрифты DejaVu Sans, PNG-иконка и XDG-пути хранения данных. Исходники обновлены под новый веб-интерфейс.</p>
+          <p data-i18n="lx.d">Отдельная папка <code>Linux/</code> с исходниками и скриптами <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code>, <code>build_linux.sh</code>. Нативная оконная рамка Linux, тема Linux в стиле Yaru, шрифты DejaVu Sans, PNG-иконка и XDG-пути хранения данных. Исходники обновлены под новый веб-интерфейс.</p>
         </article>
 <article class="card full">
           <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"/><path d="M12 6l2-2M12 6l-2-2M12 18l2 2M12 18l-2 2M6 12l-2 2M6 12l-2-2M18 12l2 2M18 12l2-2"/></svg></div>
@@ -629,7 +629,7 @@
         <div class="panel-grid">
           <div class="cmd">
             <div class="cmd-top"><span data-i18n="install.top">Windows · без Python</span><button type="button" class="copy" data-copy="MultiPass-Setup.exe" data-copy-key="install.copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-i18n="copy.label">Копировать</span></button></div>
-            <pre data-i18n="install.pre">1. Скачайте <span class="a">dist-installer\MultiPass-Setup.exe</span> из репозитория
+            <pre data-i18n="install.pre">1. Скачайте <span class="a">Windows\MultiPass-Setup.exe</span> из репозитория
 2. Запустите установщик и следуйте шагам
 3. Первый запуск: введите имя и создайте мастер-пароль</pre>
           </div>
@@ -648,12 +648,12 @@
       <div class="tabpanel" id="panel-exe" role="tabpanel" aria-labelledby="tab-exe" hidden>
         <div class="panel-grid">
           <div class="cmd">
-            <div class="cmd-top"><span data-i18n="exe.top">Терминал · CLI-версия</span><button type="button" class="copy" data-copy="cd dist-final&#10;multipass-cli.exe" data-copy-key="exe.copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-i18n="copy.label">Копировать</span></button></div>
+            <div class="cmd-top"><span data-i18n="exe.top">Терминал · CLI-версия</span><button type="button" class="copy" data-copy="cd Windows&#10;multipass-cli.exe" data-copy-key="exe.copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-i18n="copy.label">Копировать</span></button></div>
             <pre data-i18n="exe.pre"><span class="c">:: GUI — двойной щелчок по файлу</span>
 multipass.exe
 
 <span class="c">:: CLI — из терминала</span>
-<span class="a">cd</span> dist-final
+<span class="a">cd</span> Windows
 <span class="a">multipass-cli.exe</span>
 
 <span class="c">:: 1 Список   2 Показать пароль   3 Добавить   4 Удалить</span>
@@ -662,7 +662,7 @@ multipass.exe
           </div>
           <div class="panel-aside">
             <h3 data-i18n="exe.h">Готовые сборки</h3>
-            <p data-i18n="exe.p">В папке <code>dist-final</code> лежат <code>multipass.exe</code> (GUI) и <code>multipass-cli.exe</code> (консоль). Распакуйте её целиком и запускайте из неё же.</p>
+            <p data-i18n="exe.p">В папке <code>Windows</code> лежат <code>multipass.exe</code> (GUI) и <code>multipass-cli.exe</code> (консоль). Распакуйте её целиком и запускайте из неё же.</p>
             <ul>
               <li data-i18n="exe.li1">Оба интерфейса используют одно хранилище</li>
               <li data-i18n="exe.li2">Поиск по сервису и логину — в GUI и в пункте 8 CLI</li>
@@ -675,9 +675,9 @@ multipass.exe
       <div class="tabpanel" id="panel-src" role="tabpanel" aria-labelledby="tab-src" hidden>
         <div class="panel-grid">
           <div class="cmd">
-            <div class="cmd-top"><span data-i18n="src.top">PowerShell · Python 3.10+</span><button type="button" class="copy" data-copy="cd Chat-9&#10;python -m venv .venv&#10;.\.venv\Scripts\Activate.ps1&#10;pip install pywebview customtkinter pillow zxcvbn&#10;python src\multipass.py" data-copy-key="src.copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-i18n="copy.label">Копировать</span></button></div>
-            <pre data-i18n="src.pre"><span class="c"># из папки проекта</span>
-<span class="a">cd</span> Chat-9
+            <div class="cmd-top"><span data-i18n="src.top">PowerShell · Python 3.10+</span><button type="button" class="copy" data-copy="cd Windows&#10;python -m venv .venv&#10;.\.venv\Scripts\Activate.ps1&#10;pip install pywebview customtkinter pillow zxcvbn&#10;python src\multipass.py" data-copy-key="src.copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-i18n="copy.label">Копировать</span></button></div>
+            <pre data-i18n="src.pre"><span class="c"># папка Windows-версии</span>
+<span class="a">cd</span> Windows
 <span class="a">python -m venv</span> .venv
 <span class="a">.\.venv\Scripts\Activate.ps1</span>
 <span class="a">pip install</span> pywebview customtkinter pillow zxcvbn
@@ -690,11 +690,11 @@ multipass.exe
           </div>
           <div class="panel-aside">
             <h3 data-i18n="src.h">Запуск из исходников и сборка</h3>
-            <p data-i18n="src.p">Нужен Python 3.10+ с Tk в комплекте. Зависимости: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>.</p>
+            <p data-i18n="src.p">Нужен Python 3.10+ с Tk в комплекте. Зависимости: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>. Исходники Windows-версии — в папке <code>Windows/</code> репозитория, Linux-версии — в <code>Linux/</code>.</p>
             <ul>
               <li data-i18n="src.li1">Сборка exe: <code>pyinstaller multipass.spec</code> и <code>pyinstaller multipass-cli.spec</code></li>
               <li data-i18n="src.li2">Результат появится в папке <code>dist\</code></li>
-              <li><span data-i18n="src.li3">Код:</span> <a href="https://github.com/MRNerray/MultiPass/tree/main/src" target="_blank" rel="noopener"><span data-i18n="src.li3.link">src/ на GitHub</span></a></li>
+              <li><span data-i18n="src.li3">Код:</span> <a href="https://github.com/MRNerray/MultiPass/tree/main/Windows/src" target="_blank" rel="noopener"><span data-i18n="src.li3.link">Windows/src на GitHub</span></a></li>
             </ul>
           </div>
         </div>
@@ -850,7 +850,7 @@ multipass.exe
       "f7.t": "Резервные копии",
       "f7.d": "Перед каждым сохранением предыдущая версия хранилища уходит в <code>backups/multipass.bak</code>, а запись выполняется атомарно.",
       "f8.t": "Установщик и деинсталлятор для Windows",
-      "f8.d": "Готовая сборка не требует Python: скачайте установщик или запустите <code>multipass.exe</code> и <code>multipass-cli.exe</code> из папки <code>dist-final</code>. Старое текстовое хранилище <code>data/multipass.txt</code> автоматически преобразуется в зашифрованное при первом сохранении.",
+      "f8.d": "Готовая сборка не требует Python: скачайте установщик или запустите <code>multipass.exe</code> и <code>multipass-cli.exe</code> из папки <code>Windows</code>. Старое текстовое хранилище <code>data/multipass.txt</code> автоматически преобразуется в зашифрованное при первом сохранении.",
       "sec.eyebrow": "Безопасность",
       "sec.h2": "Что именно происходит с вашими паролями",
       "sec.p": "Хранилище — обычный файл <code>data/multipass.dat</code>; его можно копировать и переносить. Без мастер-пароля расшифровать его нельзя: восстановления нет, это плата за офлайн-схему.",
@@ -877,7 +877,7 @@ multipass.exe
       "copy.done": "Скопировано",
       "copy.fail": "Выделите текст вручную",
       "install.top": "Windows · без Python",
-      "install.pre": "1. Скачайте <span class=\"a\">dist-installer\\MultiPass-Setup.exe</span> из репозитория\n2. Запустите установщик и следуйте шагам\n3. Первый запуск: введите имя и создайте мастер-пароль",
+      "install.pre": "1. Скачайте <span class=\"a\">Windows\\MultiPass-Setup.exe</span> из репозитория\n2. Запустите установщик и следуйте шагам\n3. Первый запуск: введите имя и создайте мастер-пароль",
       "install.h": "Что будет установлено",
       "install.p": "Приложение <b>MultiPass</b> и деинсталлятор. Хранилище создаётся при первом запуске в папке <code>data\\multipass.dat</code>.",
       "install.li1": "Поддерживаемые системы: Windows 10 и 11",
@@ -885,22 +885,22 @@ multipass.exe
       "install.li3": "Репозиторий:",
       "install.copy": "MultiPass-Setup.exe",
       "exe.top": "Терминал · CLI-версия",
-      "exe.pre": "<span class=\"c\">:: GUI — двойной щелчок по файлу</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — из терминала</span>\n<span class=\"a\">cd</span> dist-final\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Список   2 Показать пароль   3 Добавить   4 Удалить</span>\n<span class=\"c\">:: 5 Сгенерировать  6 Проверить  7 Изменить  8 Найти</span>\n<span class=\"c\">:: 9 Сменить мастер-пароль  10 Экспорт  11 Импорт  0 Выход</span>",
+      "exe.pre": "<span class=\"c\">:: GUI — двойной щелчок по файлу</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — из терминала</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Список   2 Показать пароль   3 Добавить   4 Удалить</span>\n<span class=\"c\">:: 5 Сгенерировать  6 Проверить  7 Изменить  8 Найти</span>\n<span class=\"c\">:: 9 Сменить мастер-пароль  10 Экспорт  11 Импорт  0 Выход</span>",
       "exe.h": "Готовые сборки",
-      "exe.p": "В папке <code>dist-final</code> лежат <code>multipass.exe</code> (GUI) и <code>multipass-cli.exe</code> (консоль). Распакуйте её целиком и запускайте из неё же.",
+      "exe.p": "В папке <code>Windows</code> лежат <code>multipass.exe</code> (GUI) и <code>multipass-cli.exe</code> (консоль). Распакуйте её целиком и запускайте из неё же.",
       "exe.li1": "Оба интерфейса используют одно хранилище",
       "exe.li2": "Поиск по сервису и логину — в GUI и в пункте 8 CLI",
       "exe.li3": "Тему и язык GUI можно сменить в боковой панели",
-      "exe.copy": "cd dist-final\nmultipass-cli.exe",
+      "exe.copy": "cd Windows\nmultipass-cli.exe",
       "src.top": "PowerShell · Python 3.10+",
-      "src.pre": "<span class=\"c\"># из папки проекта</span>\n<span class=\"a\">cd</span> Chat-9\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># или CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
+      "src.pre": "<span class=\"c\"># папка Windows-версии</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># или CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
       "src.h": "Запуск из исходников и сборка",
-      "src.p": "Нужен Python 3.10+ с Tk в комплекте. Зависимости: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>.",
+      "src.p": "Нужен Python 3.10+ с Tk в комплекте. Зависимости: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>. Исходники Windows-версии — в папке <code>Windows/</code> репозитория, Linux-версии — в <code>Linux/</code>.",
       "src.li1": "Сборка exe: <code>pyinstaller multipass.spec</code> и <code>pyinstaller multipass-cli.spec</code>",
       "src.li2": "Результат появится в папке <code>dist\\</code>",
       "src.li3": "Код:",
-      "src.li3.link": "src/ на GitHub",
-      "src.copy": "cd Chat-9\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
+      "src.li3.link": "Windows/src на GitHub",
+      "src.copy": "cd Windows\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
     },
     en: {
       "meta.title": "MultiPass by Critica — a local password manager for Windows",
@@ -947,7 +947,7 @@ multipass.exe
       "f7.t": "Backups",
       "f7.d": "Before every save the previous vault version goes to <code>backups/multipass.bak</code>, and the write itself is atomic.",
       "f8.t": "Installer and uninstaller for Windows",
-      "f8.d": "The ready build needs no Python: download the installer or run <code>multipass.exe</code> and <code>multipass-cli.exe</code> from the <code>dist-final</code> folder. The legacy plain-text vault <code>data/multipass.txt</code> is converted to the encrypted format automatically on first save.",
+      "f8.d": "The ready build needs no Python: download the installer or run <code>multipass.exe</code> and <code>multipass-cli.exe</code> from the <code>Windows</code> folder. The legacy plain-text vault <code>data/multipass.txt</code> is converted to the encrypted format automatically on first save.",
       "sec.eyebrow": "Security",
       "sec.h2": "What exactly happens to your passwords",
       "sec.p": "The vault is an ordinary file <code>data/multipass.dat</code>; you can copy and move it. Without the master password it cannot be decrypted: there is no recovery, and that is the price of the offline design.",
@@ -974,7 +974,7 @@ multipass.exe
       "copy.done": "Copied",
       "copy.fail": "Select the text manually",
       "install.top": "Windows · no Python needed",
-      "install.pre": "1. Download <span class=\"a\">dist-installer\\MultiPass-Setup.exe</span> from the repository\n2. Run the installer and follow the steps\n3. First launch: enter your name and create a master password",
+      "install.pre": "1. Download <span class=\"a\">Windows\\MultiPass-Setup.exe</span> from the repository\n2. Run the installer and follow the steps\n3. First launch: enter your name and create a master password",
       "install.h": "What gets installed",
       "install.p": "The <b>MultiPass</b> application and the uninstaller. The vault is created on first launch in <code>data\\multipass.dat</code>.",
       "install.li1": "Supported systems: Windows 10 and 11",
@@ -982,22 +982,22 @@ multipass.exe
       "install.li3": "Repository:",
       "install.copy": "MultiPass-Setup.exe",
       "exe.top": "Terminal · CLI version",
-      "exe.pre": "<span class=\"c\">:: GUI — double-click the file</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — from a terminal</span>\n<span class=\"a\">cd</span> dist-final\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 List   2 Show password   3 Add   4 Delete</span>\n<span class=\"c\">:: 5 Generate  6 Check  7 Edit  8 Find</span>\n<span class=\"c\">:: 9 Change master password  10 Export  11 Import  0 Exit</span>",
+      "exe.pre": "<span class=\"c\">:: GUI — double-click the file</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — from a terminal</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 List   2 Show password   3 Add   4 Delete</span>\n<span class=\"c\">:: 5 Generate  6 Check  7 Edit  8 Find</span>\n<span class=\"c\">:: 9 Change master password  10 Export  11 Import  0 Exit</span>",
       "exe.h": "Ready builds",
-      "exe.p": "The <code>dist-final</code> folder contains <code>multipass.exe</code> (GUI) and <code>multipass-cli.exe</code> (console). Unpack it as a whole and run from it.",
+      "exe.p": "The <code>Windows</code> folder contains <code>multipass.exe</code> (GUI) and <code>multipass-cli.exe</code> (console). Unpack it as a whole and run from it.",
       "exe.li1": "Both interfaces share the same vault",
       "exe.li2": "Search by service and login — in the GUI and in CLI item 8",
       "exe.li3": "Theme and language of the GUI are changed in the sidebar",
-      "exe.copy": "cd dist-final\nmultipass-cli.exe",
+      "exe.copy": "cd Windows\nmultipass-cli.exe",
       "src.top": "PowerShell · Python 3.10+",
-      "src.pre": "<span class=\"c\"># from the project folder</span>\n<span class=\"a\">cd</span> Chat-9\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># or CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
+      "src.pre": "<span class=\"c\"># the Windows edition folder</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># or CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
       "src.h": "Run from source and build",
-      "src.p": "Requires Python 3.10+ with Tk included. Dependencies: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>.",
+      "src.p": "Requires Python 3.10+ with Tk included. Dependencies: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>. Windows sources live in the <code>Windows/</code> folder of the repository, Linux sources in <code>Linux/</code>.",
       "src.li1": "Build the exe: <code>pyinstaller multipass.spec</code> and <code>pyinstaller multipass-cli.spec</code>",
       "src.li2": "The build lands in the <code>dist\\</code> folder",
       "src.li3": "Source code:",
-      "src.li3.link": "src/ on GitHub",
-      "src.copy": "cd Chat-9\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
+      "src.li3.link": "Windows/src on GitHub",
+      "src.copy": "cd Windows\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
     },
     de: {
       "meta.title": "MultiPass by Critica — lokaler Passwortmanager für Windows",
@@ -1044,7 +1044,7 @@ multipass.exe
       "f7.t": "Sicherungen",
       "f7.d": "Vor jedem Speichern wandert die Vorgängerversion nach <code>backups/multipass.bak</code>, das Schreiben selbst ist atomar.",
       "f8.t": "Installer und Deinstaller für Windows",
-      "f8.d": "Die fertige Variante braucht kein Python: Installer herunterladen oder <code>multipass.exe</code> und <code>multipass-cli.exe</code> aus <code>dist-final</code> starten. Der alte Klartext-Tresor <code>data/multipass.txt</code> wird beim ersten Speichern automatisch verschlüsselt.",
+      "f8.d": "Die fertige Variante braucht kein Python: Installer herunterladen oder <code>multipass.exe</code> und <code>multipass-cli.exe</code> aus <code>Windows</code> starten. Der alte Klartext-Tresor <code>data/multipass.txt</code> wird beim ersten Speichern automatisch verschlüsselt.",
       "sec.eyebrow": "Sicherheit",
       "sec.h2": "Was genau mit Ihren Passwörtern passiert",
       "sec.p": "Der Tresor ist eine gewöhnliche Datei <code>data/multipass.dat</code>; man kann sie kopieren und mitnehmen. Ohne Master-Passwort lässt sie sich nicht entschlüsseln — es gibt keine Wiederherstellung, das ist der Preis des Offline-Konzepts.",
@@ -1071,7 +1071,7 @@ multipass.exe
       "copy.done": "Kopiert",
       "copy.fail": "Text manuell markieren",
       "install.top": "Windows · ohne Python",
-      "install.pre": "1. Laden Sie <span class=\"a\">dist-installer\\MultiPass-Setup.exe</span> aus dem Repository\n2. Starten Sie den Installer und folgen Sie den Schritten\n3. Erster Start: Namen eingeben und Master-Passwort anlegen",
+      "install.pre": "1. Laden Sie <span class=\"a\">Windows\\MultiPass-Setup.exe</span> aus dem Repository\n2. Starten Sie den Installer und folgen Sie den Schritten\n3. Erster Start: Namen eingeben und Master-Passwort anlegen",
       "install.h": "Was installiert wird",
       "install.p": "Die Anwendung <b>MultiPass</b> und der Deinstaller. Der Tresor entsteht beim ersten Start in <code>data\\multipass.dat</code>.",
       "install.li1": "Unterstützte Systeme: Windows 10 und 11",
@@ -1079,22 +1079,22 @@ multipass.exe
       "install.li3": "Repository:",
       "install.copy": "MultiPass-Setup.exe",
       "exe.top": "Terminal · CLI-Version",
-      "exe.pre": "<span class=\"c\">:: GUI — per Doppelklick auf die Datei</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — im Terminal</span>\n<span class=\"a\">cd</span> dist-final\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Liste   2 Passwort zeigen   3 Hinzufügen   4 Löschen</span>\n<span class=\"c\">:: 5 Erzeugen  6 Prüfen  7 Ändern  8 Suchen</span>\n<span class=\"c\">:: 9 Master-Passwort ändern  10 Export  11 Import  0 Beenden</span>",
+      "exe.pre": "<span class=\"c\">:: GUI — per Doppelklick auf die Datei</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — im Terminal</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Liste   2 Passwort zeigen   3 Hinzufügen   4 Löschen</span>\n<span class=\"c\">:: 5 Erzeugen  6 Prüfen  7 Ändern  8 Suchen</span>\n<span class=\"c\">:: 9 Master-Passwort ändern  10 Export  11 Import  0 Beenden</span>",
       "exe.h": "Fertige Builds",
-      "exe.p": "Im Ordner <code>dist-final</code> liegen <code>multipass.exe</code> (GUI) und <code>multipass-cli.exe</code> (Konsole). Entpacken Sie ihn komplett und starten Sie daraus.",
+      "exe.p": "Im Ordner <code>Windows</code> liegen <code>multipass.exe</code> (GUI) und <code>multipass-cli.exe</code> (Konsole). Entpacken Sie ihn komplett und starten Sie daraus.",
       "exe.li1": "Beide Oberflächen nutzen denselben Tresor",
       "exe.li2": "Suche nach Dienst und Login — im GUI und in CLI-Punkt 8",
       "exe.li3": "Theme und Sprache des GUI werden in der Seitenleiste umgestellt",
-      "exe.copy": "cd dist-final\nmultipass-cli.exe",
+      "exe.copy": "cd Windows\nmultipass-cli.exe",
       "src.top": "PowerShell · Python 3.10+",
-      "src.pre": "<span class=\"c\"># aus dem Projektordner</span>\n<span class=\"a\">cd</span> Chat-9\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># oder CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
+      "src.pre": "<span class=\"c\"># der Ordner der Windows-Version</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># oder CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
       "src.h": "Start aus dem Quellcode und Build",
-      "src.p": "Benötigt Python 3.10+ mit Tk. Abhängigkeiten: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>.",
+      "src.p": "Benötigt Python 3.10+ mit Tk. Abhängigkeiten: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>. Der Quellcode der Windows-Version liegt im Ordner <code>Windows/</code> des Repositorys, der Linux-Version in <code>Linux/</code>.",
       "src.li1": "EXE bauen: <code>pyinstaller multipass.spec</code> und <code>pyinstaller multipass-cli.spec</code>",
       "src.li2": "Das Ergebnis landet im Ordner <code>dist\\</code>",
       "src.li3": "Code:",
-      "src.li3.link": "src/ auf GitHub",
-      "src.copy": "cd Chat-9\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
+      "src.li3.link": "Windows/src auf GitHub",
+      "src.copy": "cd Windows\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
     },
     fr: {
       "meta.title": "MultiPass by Critica — gestionnaire de mots de passe local pour Windows",
@@ -1141,7 +1141,7 @@ multipass.exe
       "f7.t": "Sauvegardes",
       "f7.d": "Avant chaque enregistrement, la version précédente du coffre part dans <code>backups/multipass.bak</code>, et l'écriture est atomique.",
       "f8.t": "Programme d'installation pour Windows",
-      "f8.d": "La version prête ne demande pas Python : téléchargez l'installateur ou lancez <code>multipass.exe</code> et <code>multipass-cli.exe</code> depuis le dossier <code>dist-final</code>. L'ancien coffre en texte brut <code>data/multipass.txt</code> est converti en format chiffré automatiquement dès le premier enregistrement.",
+      "f8.d": "La version prête ne demande pas Python : téléchargez l'installateur ou lancez <code>multipass.exe</code> et <code>multipass-cli.exe</code> depuis le dossier <code>Windows</code>. L'ancien coffre en texte brut <code>data/multipass.txt</code> est converti en format chiffré automatiquement dès le premier enregistrement.",
       "sec.eyebrow": "Sécurité",
       "sec.h2": "Ce qui arrive exactement à vos mots de passe",
       "sec.p": "Le coffre est un simple fichier <code>data/multipass.dat</code> ; on peut le copier et le déplacer. Sans le mot de passe maître, il est impossible à déchiffrer : aucun rétablissement n'est possible, c'est le prix de la conception hors ligne.",
@@ -1168,7 +1168,7 @@ multipass.exe
       "copy.done": "Copié",
       "copy.fail": "Sélectionnez le texte manuellement",
       "install.top": "Windows · sans Python",
-      "install.pre": "1. Téléchargez <span class=\"a\">dist-installer\\MultiPass-Setup.exe</span> depuis le dépôt\n2. Lancez l'installateur et suivez les étapes\n3. Premier lancement : saisissez votre nom et créez un mot de passe maître",
+      "install.pre": "1. Téléchargez <span class=\"a\">Windows\\MultiPass-Setup.exe</span> depuis le dépôt\n2. Lancez l'installateur et suivez les étapes\n3. Premier lancement : saisissez votre nom et créez un mot de passe maître",
       "install.h": "Ce qui sera installé",
       "install.p": "L'application <b>MultiPass</b> et le désinstalleur. Le coffre est créé au premier lancement dans <code>data\\multipass.dat</code>.",
       "install.li1": "Systèmes pris en charge : Windows 10 et 11",
@@ -1176,22 +1176,22 @@ multipass.exe
       "install.li3": "Dépôt :",
       "install.copy": "MultiPass-Setup.exe",
       "exe.top": "Terminal · version CLI",
-      "exe.pre": "<span class=\"c\">:: GUI — double-clic sur le fichier</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — depuis un terminal</span>\n<span class=\"a\">cd</span> dist-final\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Liste   2 Afficher le mot de passe   3 Ajouter   4 Supprimer</span>\n<span class=\"c\">:: 5 Générer  6 Vérifier  7 Modifier  8 Rechercher</span>\n<span class=\"c\">:: 9 Changer le mot de passe maître  10 Exporter  11 Importer  0 Quitter</span>",
+      "exe.pre": "<span class=\"c\">:: GUI — double-clic sur le fichier</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — depuis un terminal</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Liste   2 Afficher le mot de passe   3 Ajouter   4 Supprimer</span>\n<span class=\"c\">:: 5 Générer  6 Vérifier  7 Modifier  8 Rechercher</span>\n<span class=\"c\">:: 9 Changer le mot de passe maître  10 Exporter  11 Importer  0 Quitter</span>",
       "exe.h": "Builds prêts",
-      "exe.p": "Le dossier <code>dist-final</code> contient <code>multipass.exe</code> (GUI) et <code>multipass-cli.exe</code> (console). Décompressez-le en entier et lancez depuis celui-ci.",
+      "exe.p": "Le dossier <code>Windows</code> contient <code>multipass.exe</code> (GUI) et <code>multipass-cli.exe</code> (console). Décompressez-le en entier et lancez depuis celui-ci.",
       "exe.li1": "Les deux interfaces partagent le même coffre",
       "exe.li2": "Recherche par service et identifiant — dans le GUI et au point 8 du CLI",
       "exe.li3": "Le thème et la langue du GUI se changent dans le panneau latéral",
-      "exe.copy": "cd dist-final\nmultipass-cli.exe",
+      "exe.copy": "cd Windows\nmultipass-cli.exe",
       "src.top": "PowerShell · Python 3.10+",
-      "src.pre": "<span class=\"c\"># depuis le dossier du projet</span>\n<span class=\"a\">cd</span> Chat-9\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># ou CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
+      "src.pre": "<span class=\"c\"># le dossier de la version Windows</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># ou CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
       "src.h": "Lancer depuis les sources et compiler",
-      "src.p": "Il faut Python 3.10+ avec Tk. Dépendances : <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>.",
+      "src.p": "Il faut Python 3.10+ avec Tk. Dépendances : <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>. Les sources de la version Windows sont dans le dossier <code>Windows/</code> du dépôt, celles de Linux dans <code>Linux/</code>.",
       "src.li1": "Compilation de l'exe : <code>pyinstaller multipass.spec</code> et <code>pyinstaller multipass-cli.spec</code>",
       "src.li2": "Le résultat apparaît dans le dossier <code>dist\\</code>",
       "src.li3": "Code :",
-      "src.li3.link": "src/ sur GitHub",
-      "src.copy": "cd Chat-9\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
+      "src.li3.link": "Windows/src sur GitHub",
+      "src.copy": "cd Windows\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
     },
     es: {
       "meta.title": "MultiPass by Critica — gestor de contraseñas local para Windows",
@@ -1238,7 +1238,7 @@ multipass.exe
       "f7.t": "Copias de seguridad",
       "f7.d": "Antes de cada guardado, la versión anterior de la cámara pasa a <code>backups/multipass.bak</code> y la escritura se hace de forma atómica.",
       "f8.t": "Instalador y desinstalador para Windows",
-      "f8.d": "La versión lista no requiere Python: descarga el instalador o ejecuta <code>multipass.exe</code> y <code>multipass-cli.exe</code> desde la carpeta <code>dist-final</code>. La vieja cámara en texto plano <code>data/multipass.txt</code> se convierte al formato cifrado automáticamente al primer guardado.",
+      "f8.d": "La versión lista no requiere Python: descarga el instalador o ejecuta <code>multipass.exe</code> y <code>multipass-cli.exe</code> desde la carpeta <code>Windows</code>. La vieja cámara en texto plano <code>data/multipass.txt</code> se convierte al formato cifrado automáticamente al primer guardado.",
       "sec.eyebrow": "Seguridad",
       "sec.h2": "Qué pasa exactamente con tus contraseñas",
       "sec.p": "La cámara es un archivo normal <code>data/multipass.dat</code>; se puede copiar y mover. Sin la contraseña maestra no se puede descifrar: no hay recuperación, es el precio del diseño sin conexión.",
@@ -1265,7 +1265,7 @@ multipass.exe
       "copy.done": "Copiado",
       "copy.fail": "Selecciona el texto a mano",
       "install.top": "Windows · sin Python",
-      "install.pre": "1. Descarga <span class=\"a\">dist-installer\\MultiPass-Setup.exe</span> del repositorio\n2. Ejecuta el instalador y sigue los pasos\n3. Primer inicio: escribe tu nombre y crea una contraseña maestra",
+      "install.pre": "1. Descarga <span class=\"a\">Windows\\MultiPass-Setup.exe</span> del repositorio\n2. Ejecuta el instalador y sigue los pasos\n3. Primer inicio: escribe tu nombre y crea una contraseña maestra",
       "install.h": "Qué se instalará",
       "install.p": "La aplicación <b>MultiPass</b> y el desinstalador. La cámara se crea en el primer inicio en <code>data\\multipass.dat</code>.",
       "install.li1": "Sistemas compatibles: Windows 10 y 11",
@@ -1273,22 +1273,22 @@ multipass.exe
       "install.li3": "Repositorio:",
       "install.copy": "MultiPass-Setup.exe",
       "exe.top": "Terminal · versión CLI",
-      "exe.pre": "<span class=\"c\">:: GUI — doble clic en el archivo</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — desde la terminal</span>\n<span class=\"a\">cd</span> dist-final\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Lista   2 Mostrar contraseña   3 Añadir   4 Eliminar</span>\n<span class=\"c\">:: 5 Generar  6 Comprobar  7 Editar  8 Buscar</span>\n<span class=\"c\">:: 9 Cambiar contraseña maestra  10 Exportar  11 Importar  0 Salir</span>",
+      "exe.pre": "<span class=\"c\">:: GUI — doble clic en el archivo</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — desde la terminal</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Lista   2 Mostrar contraseña   3 Añadir   4 Eliminar</span>\n<span class=\"c\">:: 5 Generar  6 Comprobar  7 Editar  8 Buscar</span>\n<span class=\"c\">:: 9 Cambiar contraseña maestra  10 Exportar  11 Importar  0 Salir</span>",
       "exe.h": "Compilaciones listas",
-      "exe.p": "La carpeta <code>dist-final</code> contiene <code>multipass.exe</code> (GUI) y <code>multipass-cli.exe</code> (consola). Descomprímela entera y ejecuta desde ella.",
+      "exe.p": "La carpeta <code>Windows</code> contiene <code>multipass.exe</code> (GUI) y <code>multipass-cli.exe</code> (consola). Descomprímela entera y ejecuta desde ella.",
       "exe.li1": "Ambas interfaces comparten la misma cámara",
       "exe.li2": "Búsqueda por servicio y usuario — en la GUI y en la opción 8 de la CLI",
       "exe.li3": "El tema y el idioma de la GUI se cambian en el panel lateral",
-      "exe.copy": "cd dist-final\nmultipass-cli.exe",
+      "exe.copy": "cd Windows\nmultipass-cli.exe",
       "src.top": "PowerShell · Python 3.10+",
-      "src.pre": "<span class=\"c\"># desde la carpeta del proyecto</span>\n<span class=\"a\">cd</span> Chat-9\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># o CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
+      "src.pre": "<span class=\"c\"># la carpeta de la versión Windows</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># o CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
       "src.h": "Ejecutar desde el código y compilar",
-      "src.p": "Se necesita Python 3.10+ con Tk. Dependencias: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>.",
+      "src.p": "Se necesita Python 3.10+ con Tk. Dependencias: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>. Las fuentes de la versión Windows están en la carpeta <code>Windows/</code> del repositorio; las de Linux, en <code>Linux/</code>.",
       "src.li1": "Compilar el exe: <code>pyinstaller multipass.spec</code> y <code>pyinstaller multipass-cli.spec</code>",
       "src.li2": "El resultado aparece en la carpeta <code>dist\\</code>",
       "src.li3": "Código:",
-      "src.li3.link": "src/ en GitHub",
-      "src.copy": "cd Chat-9\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
+      "src.li3.link": "Windows/src en GitHub",
+      "src.copy": "cd Windows\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
     },
     pt: {
       "meta.title": "MultiPass by Critica — gerenciador de senhas local para Windows",
@@ -1335,7 +1335,7 @@ multipass.exe
       "f7.t": "Cópias de segurança",
       "f7.d": "Antes de cada gravação, a versão anterior do cofre vai para <code>backups/multipass.bak</code>, e a escrita é atômica.",
       "f8.t": "Instalador e desinstalador para Windows",
-      "f8.d": "A versão pronta não exige Python: baixe o instalador ou execute <code>multipass.exe</code> e <code>multipass-cli.exe</code> da pasta <code>dist-final</code>. O antigo cofre em texto puro <code>data/multipass.txt</code> é convertido para o formato criptografado automaticamente na primeira gravação.",
+      "f8.d": "A versão pronta não exige Python: baixe o instalador ou execute <code>multipass.exe</code> e <code>multipass-cli.exe</code> da pasta <code>Windows</code>. O antigo cofre em texto puro <code>data/multipass.txt</code> é convertido para o formato criptografado automaticamente na primeira gravação.",
       "sec.eyebrow": "Segurança",
       "sec.h2": "O que exatamente acontece com suas senhas",
       "sec.p": "O cofre é um arquivo comum <code>data/multipass.dat</code>; pode ser copiado e movido. Sem a senha mestra não é possível descriptografá-lo: não há recuperação, e esse é o preço do modelo offline.",
@@ -1362,7 +1362,7 @@ multipass.exe
       "copy.done": "Copiado",
       "copy.fail": "Selecione o texto manualmente",
       "install.top": "Windows · sem Python",
-      "install.pre": "1. Baixe <span class=\"a\">dist-installer\\MultiPass-Setup.exe</span> do repositório\n2. Execute o instalador e siga os passos\n3. Primeiro início: digite seu nome e crie uma senha mestra",
+      "install.pre": "1. Baixe <span class=\"a\">Windows\\MultiPass-Setup.exe</span> do repositório\n2. Execute o instalador e siga os passos\n3. Primeiro início: digite seu nome e crie uma senha mestra",
       "install.h": "O que será instalado",
       "install.p": "O aplicativo <b>MultiPass</b> e o desinstalador. O cofre é criado no primeiro início em <code>data\\multipass.dat</code>.",
       "install.li1": "Sistemas suportados: Windows 10 e 11",
@@ -1370,22 +1370,22 @@ multipass.exe
       "install.li3": "Repositório:",
       "install.copy": "MultiPass-Setup.exe",
       "exe.top": "Terminal · versão CLI",
-      "exe.pre": "<span class=\"c\">:: GUI — clique duplo no arquivo</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — pelo terminal</span>\n<span class=\"a\">cd</span> dist-final\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Lista   2 Mostrar senha   3 Adicionar   4 Excluir</span>\n<span class=\"c\">:: 5 Gerar  6 Verificar  7 Editar  8 Buscar</span>\n<span class=\"c\">:: 9 Trocar senha mestra  10 Exportar  11 Importar  0 Sair</span>",
+      "exe.pre": "<span class=\"c\">:: GUI — clique duplo no arquivo</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — pelo terminal</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 Lista   2 Mostrar senha   3 Adicionar   4 Excluir</span>\n<span class=\"c\">:: 5 Gerar  6 Verificar  7 Editar  8 Buscar</span>\n<span class=\"c\">:: 9 Trocar senha mestra  10 Exportar  11 Importar  0 Sair</span>",
       "exe.h": "Builds prontos",
-      "exe.p": "A pasta <code>dist-final</code> contém <code>multipass.exe</code> (GUI) e <code>multipass-cli.exe</code> (console). Descompacte-a inteira e execute a partir dela.",
+      "exe.p": "A pasta <code>Windows</code> contém <code>multipass.exe</code> (GUI) e <code>multipass-cli.exe</code> (console). Descompacte-a inteira e execute a partir dela.",
       "exe.li1": "As duas interfaces usam o mesmo cofre",
       "exe.li2": "Busca por serviço e login — na GUI e no item 8 da CLI",
       "exe.li3": "O tema e o idioma da GUI mudam no painel lateral",
-      "exe.copy": "cd dist-final\nmultipass-cli.exe",
+      "exe.copy": "cd Windows\nmultipass-cli.exe",
       "src.top": "PowerShell · Python 3.10+",
-      "src.pre": "<span class=\"c\"># da pasta do projeto</span>\n<span class=\"a\">cd</span> Chat-9\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># ou CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
+      "src.pre": "<span class=\"c\"># a pasta da versão Windows</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># ou CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
       "src.h": "Executar do código e compilar",
-      "src.p": "Requer Python 3.10+ com Tk. Dependências: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>.",
+      "src.p": "Requer Python 3.10+ com Tk. Dependências: <code>pywebview</code>, <code>customtkinter</code>, <code>pillow</code>, <code>zxcvbn</code>. As fontes da versão Windows ficam na pasta <code>Windows/</code> do repositório; as do Linux, em <code>Linux/</code>.",
       "src.li1": "Compilar o exe: <code>pyinstaller multipass.spec</code> e <code>pyinstaller multipass-cli.spec</code>",
       "src.li2": "O resultado aparece na pasta <code>dist\\</code>",
       "src.li3": "Código:",
-      "src.li3.link": "src/ no GitHub",
-      "src.copy": "cd Chat-9\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
+      "src.li3.link": "Windows/src no GitHub",
+      "src.copy": "cd Windows\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
     },
     zh: {
       "meta.title": "MultiPass by Critica — Windows 本地密码管理器",
@@ -1432,7 +1432,7 @@ multipass.exe
       "f7.t": "备份",
       "f7.d": "每次保存前，上一版保险库会写入 <code>backups/multipass.bak</code>，写入过程是原子的。",
       "f8.t": "Windows 安装与卸载程序",
-      "f8.d": "现成版本无需安装 Python：下载安装程序，或从 <code>dist-final</code> 文件夹运行 <code>multipass.exe</code> 和 <code>multipass-cli.exe</code>。旧的纯文本保险库 <code>data/multipass.txt</code> 会在首次保存时自动转换为加密格式。",
+      "f8.d": "现成版本无需安装 Python：下载安装程序，或从 <code>Windows</code> 文件夹运行 <code>multipass.exe</code> 和 <code>multipass-cli.exe</code>。旧的纯文本保险库 <code>data/multipass.txt</code> 会在首次保存时自动转换为加密格式。",
       "sec.eyebrow": "安全",
       "sec.h2": "你的密码到底经历了什么",
       "sec.p": "保险库就是一个普通文件 <code>data/multipass.dat</code>，可以复制和移动。没有主密码就无法解密：无法恢复，这是离线方案的代价。",
@@ -1459,7 +1459,7 @@ multipass.exe
       "copy.done": "已复制",
       "copy.fail": "请手动选中文本",
       "install.top": "Windows · 无需 Python",
-      "install.pre": "1. 从仓库下载 <span class=\"a\">dist-installer\\MultiPass-Setup.exe</span>\n2. 运行安装程序并按步骤操作\n3. 首次启动：输入名字并创建主密码",
+      "install.pre": "1. 从仓库下载 <span class=\"a\">Windows\\MultiPass-Setup.exe</span>\n2. 运行安装程序并按步骤操作\n3. 首次启动：输入名字并创建主密码",
       "install.h": "将安装什么",
       "install.p": "应用 <b>MultiPass</b> 和卸载程序。首次启动时会在 <code>data\\multipass.dat</code> 创建保险库。",
       "install.li1": "支持的系统：Windows 10 和 11",
@@ -1467,22 +1467,22 @@ multipass.exe
       "install.li3": "仓库：",
       "install.copy": "MultiPass-Setup.exe",
       "exe.top": "终端 · CLI 版本",
-      "exe.pre": "<span class=\"c\">:: GUI — 双击文件运行</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — 在终端中运行</span>\n<span class=\"a\">cd</span> dist-final\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 列表   2 显示密码   3 添加   4 删除</span>\n<span class=\"c\">:: 5 生成  6 检查  7 修改  8 查找</span>\n<span class=\"c\">:: 9 修改主密码  10 导出  11 导入  0 退出</span>",
+      "exe.pre": "<span class=\"c\">:: GUI — 双击文件运行</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — 在终端中运行</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 列表   2 显示密码   3 添加   4 删除</span>\n<span class=\"c\">:: 5 生成  6 检查  7 修改  8 查找</span>\n<span class=\"c\">:: 9 修改主密码  10 导出  11 导入  0 退出</span>",
       "exe.h": "现成构建",
-      "exe.p": "<code>dist-final</code> 文件夹里有 <code>multipass.exe</code>（GUI）和 <code>multipass-cli.exe</code>（控制台）。请整个解压后从该文件夹运行。",
+      "exe.p": "<code>Windows</code> 文件夹里有 <code>multipass.exe</code>（GUI）和 <code>multipass-cli.exe</code>（控制台）。请整个解压后从该文件夹运行。",
       "exe.li1": "两种界面共用同一个保险库",
       "exe.li2": "按服务和登录名搜索 — GUI 和 CLI 第 8 项都支持",
       "exe.li3": "GUI 的主题和语言可在侧边栏切换",
-      "exe.copy": "cd dist-final\nmultipass-cli.exe",
+      "exe.copy": "cd Windows\nmultipass-cli.exe",
       "src.top": "PowerShell · Python 3.10+",
-      "src.pre": "<span class=\"c\"># 在项目文件夹中</span>\n<span class=\"a\">cd</span> Chat-9\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># 或 CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
+      "src.pre": "<span class=\"c\"># 文件夹 Windows 版</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># 或 CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
       "src.h": "从源码运行与构建",
-      "src.p": "需要 Python 3.10+（自带 Tk）。依赖：<code>pywebview</code>、<code>customtkinter</code>、<code>pillow</code>、<code>zxcvbn</code>。",
+      "src.p": "需要 Python 3.10+（自带 Tk）。依赖：<code>pywebview</code>、<code>customtkinter</code>、<code>pillow</code>、<code>zxcvbn</code>。 Windows 版源码在仓库的 <code>Windows/</code> 文件夹，Linux 版在 <code>Linux/</code>。",
       "src.li1": "构建 exe：<code>pyinstaller multipass.spec</code> 和 <code>pyinstaller multipass-cli.spec</code>",
       "src.li2": "结果会出现在 <code>dist\\</code> 文件夹",
       "src.li3": "源码：",
-      "src.li3.link": "GitHub 上的 src/",
-      "src.copy": "cd Chat-9\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
+      "src.li3.link": "GitHub 上的 Windows/src",
+      "src.copy": "cd Windows\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
     },
     ja: {
       "meta.title": "MultiPass by Critica — Windows 向けローカル パスワードマネージャー",
@@ -1529,7 +1529,7 @@ multipass.exe
       "f7.t": "バックアップ",
       "f7.d": "保存のたびに前の保管庫が <code>backups/multipass.bak</code> に退避され、書き込みはアトミックに行われます。",
       "f8.t": "Windows 用インストーラーとアンインストーラー",
-      "f8.d": "ビルド済みなら Python は不要です。インストーラーをダウンロードするか、<code>dist-final</code> フォルダーの <code>multipass.exe</code> と <code>multipass-cli.exe</code> を実行します。旧テキスト保管庫 <code>data/multipass.txt</code> は最初の保存時に自動で暗号化されます。",
+      "f8.d": "ビルド済みなら Python は不要です。インストーラーをダウンロードするか、<code>Windows</code> フォルダーの <code>multipass.exe</code> と <code>multipass-cli.exe</code> を実行します。旧テキスト保管庫 <code>data/multipass.txt</code> は最初の保存時に自動で暗号化されます。",
       "sec.eyebrow": "セキュリティ",
       "sec.h2": "パスワードに何が起きているか",
       "sec.p": "保管庫はただのファイル <code>data/multipass.dat</code> で、コピーも移動もできます。マスター パスワードがなければ復号できず、復元手段はありません。これがオフライン設計の代償です。",
@@ -1556,7 +1556,7 @@ multipass.exe
       "copy.done": "コピーしました",
       "copy.fail": "テキストを手動で選択してください",
       "install.top": "Windows · Python 不要",
-      "install.pre": "1. リポジトリから <span class=\"a\">dist-installer\\MultiPass-Setup.exe</span> をダウンロード\n2. インストーラーを実行し、手順に従う\n3. 初回起動：名前を入力し、マスター パスワードを作成",
+      "install.pre": "1. リポジトリから <span class=\"a\">Windows\\MultiPass-Setup.exe</span> をダウンロード\n2. インストーラーを実行し、手順に従う\n3. 初回起動：名前を入力し、マスター パスワードを作成",
       "install.h": "インストールされるもの",
       "install.p": "アプリ <b>MultiPass</b> とアンインストーラー。保管庫は初回起動時に <code>data\\multipass.dat</code> に作成されます。",
       "install.li1": "対応 OS：Windows 10 / 11",
@@ -1564,22 +1564,22 @@ multipass.exe
       "install.li3": "リポジトリ：",
       "install.copy": "MultiPass-Setup.exe",
       "exe.top": "ターミナル · CLI 版",
-      "exe.pre": "<span class=\"c\">:: GUI — ファイルをダブルクリック</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — ターミナルから実行</span>\n<span class=\"a\">cd</span> dist-final\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 一覧   2 パスワード表示   3 追加   4 削除</span>\n<span class=\"c\">:: 5 生成  6 チェック  7 編集  8 検索</span>\n<span class=\"c\">:: 9 マスター パスワード変更  10 エクスポート  11 インポート  0 終了</span>",
+      "exe.pre": "<span class=\"c\">:: GUI — ファイルをダブルクリック</span>\nmultipass.exe\n\n<span class=\"c\">:: CLI — ターミナルから実行</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">multipass-cli.exe</span>\n\n<span class=\"c\">:: 1 一覧   2 パスワード表示   3 追加   4 削除</span>\n<span class=\"c\">:: 5 生成  6 チェック  7 編集  8 検索</span>\n<span class=\"c\">:: 9 マスター パスワード変更  10 エクスポート  11 インポート  0 終了</span>",
       "exe.h": "ビルド済み",
-      "exe.p": "<code>dist-final</code> フォルダーに <code>multipass.exe</code>（GUI）と <code>multipass-cli.exe</code>（コンソール）があります。フォルダーごと解凍して、その中から実行してください。",
+      "exe.p": "<code>Windows</code> フォルダーに <code>multipass.exe</code>（GUI）と <code>multipass-cli.exe</code>（コンソール）があります。フォルダーごと解凍して、その中から実行してください。",
       "exe.li1": "どちらのインターフェースも同じ保管庫を使用",
       "exe.li2": "サービス名とログインの検索 — GUI と CLI の項目 8",
       "exe.li3": "GUI のテーマと言語はサイドバーで変更",
-      "exe.copy": "cd dist-final\nmultipass-cli.exe",
+      "exe.copy": "cd Windows\nmultipass-cli.exe",
       "src.top": "PowerShell · Python 3.10+",
-      "src.pre": "<span class=\"c\"># プロジェクトのフォルダーで</span>\n<span class=\"a\">cd</span> Chat-9\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># または CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
+      "src.pre": "<span class=\"c\"># Windows 版のフォルダー</span>\n<span class=\"a\">cd</span> Windows\n<span class=\"a\">python -m venv</span> .venv\n<span class=\"a\">.\\.venv\\Scripts\\Activate.ps1</span>\n<span class=\"a\">pip install</span> pywebview customtkinter pillow zxcvbn\n\n<span class=\"c\"># GUI</span>\n<span class=\"a\">python</span> src\\multipass.py\n\n<span class=\"c\"># または CLI</span>\n<span class=\"a\">python</span> src\\multipass_cli.py",
       "src.h": "ソースから実行してビルド",
-      "src.p": "Python 3.10+（Tk 付き）が必要です。依存関係：<code>pywebview</code>、<code>customtkinter</code>、<code>pillow</code>、<code>zxcvbn</code>。",
+      "src.p": "Python 3.10+（Tk 付き）が必要です。依存関係：<code>pywebview</code>、<code>customtkinter</code>、<code>pillow</code>、<code>zxcvbn</code>。 Windows 版のソースはリポジトリの <code>Windows/</code> フォルダー、Linux 版は <code>Linux/</code> にあります。",
       "src.li1": "exe のビルド：<code>pyinstaller multipass.spec</code> と <code>pyinstaller multipass-cli.spec</code>",
       "src.li2": "結果は <code>dist\\</code> フォルダーに出力されます",
       "src.li3": "コード：",
-      "src.li3.link": "GitHub の src/",
-      "src.copy": "cd Chat-9\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
+      "src.li3.link": "GitHub の Windows/src",
+      "src.copy": "cd Windows\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npip install pywebview customtkinter pillow zxcvbn\npython src\\multipass.py"
     }
   };
   var NY_TEXT = {"ru": {"t": "Новогодний режим", "d": "Кнопка «🎄 Перейти в новогодний режим» в окне настроек включает тему Midnight и добавляет под шапкой окна гирлянду с мерцающими лампочками, ёлочными шариками и снежинками, а заголовок окна меняет на «MultiPass ❄». Повторное нажатие убирает украшения, а выбор другой темы отключает режим автоматически."}, "en": {"t": "New Year mode", "d": "The «🎄 Switch to New Year mode» button in Settings turns on the Midnight theme and adds a garland under the window header — blinking lights, Christmas-tree baubles and snowflakes — while the window title becomes «MultiPass ❄». Pressing the button again removes the decorations, and choosing any other theme turns the mode off automatically."}, "de": {"t": "Neujahrsmodus", "d": "Die Schaltfläche „🎄 Neujahrsmodus einschalten“ in den Einstellungen aktiviert das Theme Midnight und bringt eine Girlande unter die Fensterleiste – blinkende Lämpchen, Christbaumkugeln und Schneeflocken; der Fenstertitel wird zu „MultiPass ❄“. Ein erneuter Klick entfernt den Schmuck, die Wahl eines anderen Themes schaltet den Modus automatisch ab."}, "fr": {"t": "Mode Nouvel An", "d": "Le bouton « 🎄 Passer en mode Nouvel An » dans les paramètres active le thème Midnight et ajoute une guirlande sous la barre de la fenêtre — ampoules clignotantes, boules de Noël et flocons de neige — et le titre devient « MultiPass ❄ ». Un second clic retire les décorations ; choisir un autre thème désactive automatiquement le mode."}, "es": {"t": "Modo de Año Nuevo", "d": "El botón «🎄 Pasar al modo de Año Nuevo» en los ajustes activa el tema Midnight y añade una guirnalda bajo la barra de la ventana — luces parpadeantes, bolas de Navidad y copos de nieve — y el título pasa a ser «MultiPass ❄». Pulsarlo de nuevo quita los adornos y, al elegir otro tema, el modo se desactiva solo."}, "pt": {"t": "Modo de Ano-Novo", "d": "O botão «🎄 Entrar no modo de Ano-Novo» nas configurações ativa o tema Midnight e adiciona uma guirlanda sob a barra da janela — luzes piscando, bolas de Natal e flocos de neve — e o título passa a ser «MultiPass ❄». Clicar de novo remove os enfeites, e escolher outro tema desliga o modo automaticamente."}, "zh": {"t": "新年模式", "d": "设置中的“🎄 进入新年模式”按钮会开启 Midnight 主题，在窗口顶栏下方加一条节日花环：闪烁的灯泡、圣诞球和雪花，窗口标题也会变成“MultiPass ❄”。再次点击会移除装饰，选择其他主题时该模式会自动关闭。"}, "ja": {"t": "ニューイヤーモード", "d": "設定画面の「🎄 ニューイヤーモードに切り替え」ボタンを押すと、Midnight テーマが有効になり、ウィンドウ上部に電飾（点滅するランプ、クリスマスボール、雪の結晶）が現れ、タイトルが「MultiPass ❄」に変わります。もう一度押すと飾りが消え、別のテーマを選ぶと自動的にオフになります。"}};
@@ -1689,55 +1689,55 @@ multipass.exe
       "sv.t": "100 встроенных сервисов",
       "sv.d": "Список сервисов расширен с 50 до 100 уникальных: VK, Яндекс, банки, операторы, маркетплейсы, доставки, кинотеатры, музыка, облака и другие.",
       "lx.t": "Linux-версия",
-      "lx.d": "Отдельная папка <code>Desktop\\MultiPass\\Linux</code> с исходниками и скриптами <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code>, <code>build_linux.sh</code>. Нативная оконная рамка Linux, тема Linux в стиле Yaru, шрифты DejaVu Sans, PNG-иконка и XDG-пути хранения данных. Исходники обновлены под новый веб-интерфейс." },
+      "lx.d": "Отдельная папка <code>Linux/</code> с исходниками и скриптами <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code>, <code>build_linux.sh</code>. Нативная оконная рамка Linux, тема Linux в стиле Yaru, шрифты DejaVu Sans, PNG-иконка и XDG-пути хранения данных. Исходники обновлены под новый веб-интерфейс." },
     en: { "lg.t": "New interface — pywebview and Liquid Glass",
       "lg.d": "The interface is rewritten in pywebview + HTML/CSS/JS. True Liquid Glass: CSS backdrop-filter: blur, an animated aurora background, noise, glass panels and modal windows, gradient highlights and a frameless title bar. The Python backend is kept: encryption, 241 languages, generator, themes, New Year mode, export/import. The old Tk interface is kept as <code>src\\multipass_tk.py</code>.",
       "sv.t": "100 built-in services",
       "sv.d": "The service list grew from 50 to 100 unique entries: VK, Yandex, banks, mobile operators, marketplaces, delivery, cinemas, music, clouds and more.",
       "lx.t": "Linux version",
-      "lx.d": "A separate <code>Desktop\\MultiPass\\Linux</code> folder with sources and the <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> and <code>build_linux.sh</code> scripts. Native Linux window frame, a Linux theme in the Yaru style, DejaVu Sans fonts, a PNG icon and XDG data paths. The sources are updated for the new web interface.",
+      "lx.d": "A separate <code>Linux/</code> folder with sources and the <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> and <code>build_linux.sh</code> scripts. Native Linux window frame, a Linux theme in the Yaru style, DejaVu Sans fonts, a PNG icon and XDG data paths. The sources are updated for the new web interface.",
       "meta.desc": "MultiPass by Critica — a desktop password manager for Windows and Linux: an encrypted vault behind a master password, a Liquid Glass pywebview interface, 100 services, a generator and strength assessment, 7 themes, 241 languages, GUI and CLI." },
     de: { "lg.t": "Neue Oberfläche — pywebview und Liquid Glass",
       "lg.d": "Die Oberfläche wurde auf pywebview + HTML/CSS/JS umgeschrieben. Echtes Liquid Glass: CSS backdrop-filter: blur, animierter Aurora-Hintergrund, Rauschen, Glasflächen und modale Fenster, Farbverlauf-Glanzlichter und rahmenlose Titelleiste. Das Python-Backend bleibt: Verschlüsselung, 241 Sprachen, Generator, Themes, Neujahrsmodus, Export/Import. Die alte Tk-Oberfläche bleibt als <code>src\\multipass_tk.py</code> erhalten.",
       "sv.t": "100 integrierte Dienste",
       "sv.d": "Die Dienstliste wurde von 50 auf 100 eindeutige Einträge erweitert: VK, Yandex, Banken, Mobilfunkanbieter, Marktplätze, Lieferdienste, Kinos, Musik, Clouds und mehr.",
       "lx.t": "Linux-Version",
-      "lx.d": "Ein eigener Ordner <code>Desktop\\MultiPass\\Linux</code> mit Quellcode und den Skripten <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> und <code>build_linux.sh</code>. Nativer Linux-Fensterrahmen, ein Linux-Theme im Yaru-Stil, DejaVu-Sans-Schriften, PNG-Symbol und XDG-Datenpfade. Der Quellcode ist für die neue Weboberfläche aktualisiert.",
+      "lx.d": "Ein eigener Ordner <code>Linux/</code> mit Quellcode und den Skripten <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> und <code>build_linux.sh</code>. Nativer Linux-Fensterrahmen, ein Linux-Theme im Yaru-Stil, DejaVu-Sans-Schriften, PNG-Symbol und XDG-Datenpfade. Der Quellcode ist für die neue Weboberfläche aktualisiert.",
       "meta.desc": "MultiPass by Critica — Desktop-Passwortmanager für Windows und Linux: verschlüsselter Tresor hinter einem Master-Passwort, Liquid-Glass-Oberfläche auf pywebview, 100 Dienste, Generator und Stärkebewertung, 7 Themes, 241 Sprachen, GUI und CLI." },
     fr: { "lg.t": "Nouvelle interface — pywebview et Liquid Glass",
       "lg.d": "L'interface est réécrite en pywebview + HTML/CSS/JS. Véritable Liquid Glass : CSS backdrop-filter: blur, fond aurora animé, bruit, panneaux en verre et fenêtres modales, reflets dégradés et barre de titre sans bordure. Le backend Python est conservé : chiffrement, 241 langues, générateur, thèmes, mode Nouvel An, export/import. L'ancienne interface Tk est conservée sous <code>src\\multipass_tk.py</code>.",
       "sv.t": "100 services intégrés",
       "sv.d": "La liste des services passe de 50 à 100 entrées uniques : VK, Yandex, banques, opérateurs mobiles, marketplaces, livraisons, cinémas, musique, clouds, etc.",
       "lx.t": "Version Linux",
-      "lx.d": "Un dossier distinct <code>Desktop\\MultiPass\\Linux</code> avec les sources et les scripts <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> et <code>build_linux.sh</code>. Cadre de fenêtre Linux natif, thème Linux de style Yaru, polices DejaVu Sans, icône PNG et chemins de données XDG. Les sources sont mises à jour pour la nouvelle interface web.",
+      "lx.d": "Un dossier distinct <code>Linux/</code> avec les sources et les scripts <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> et <code>build_linux.sh</code>. Cadre de fenêtre Linux natif, thème Linux de style Yaru, polices DejaVu Sans, icône PNG et chemins de données XDG. Les sources sont mises à jour pour la nouvelle interface web.",
       "meta.desc": "MultiPass by Critica — gestionnaire de mots de passe pour Windows et Linux : coffre chiffré sous un mot de passe maître, interface Liquid Glass sur pywebview, 100 services, générateur et évaluation de la solidité, 7 thèmes, 241 langues, GUI et CLI." },
     es: { "lg.t": "Nueva interfaz — pywebview y Liquid Glass",
       "lg.d": "La interfaz está reescrita en pywebview + HTML/CSS/JS. Verdadero Liquid Glass: CSS backdrop-filter: blur, fondo aurora animado, ruido, paneles de vidrio y ventanas modales, brillos degradados y barra de título sin marco. El backend en Python se conserva: cifrado, 241 idiomas, generador, temas, modo Año Nuevo, exportación/importación. La antigua interfaz Tk se conserva como <code>src\\multipass_tk.py</code>.",
       "sv.t": "100 servicios integrados",
       "sv.d": "La lista de servicios creció de 50 a 100 entradas únicas: VK, Yandex, bancos, operadores móviles, marketplaces, entregas, cines, música, nubes y más.",
       "lx.t": "Versión para Linux",
-      "lx.d": "Una carpeta propia <code>Desktop\\MultiPass\\Linux</code> con las fuentes y los scripts <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> y <code>build_linux.sh</code>. Marco de ventana nativo de Linux, tema Linux al estilo Yaru, fuentes DejaVu Sans, icono PNG y rutas de datos XDG. Las fuentes están actualizadas para la nueva interfaz web.",
+      "lx.d": "Una carpeta propia <code>Linux/</code> con las fuentes y los scripts <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> y <code>build_linux.sh</code>. Marco de ventana nativo de Linux, tema Linux al estilo Yaru, fuentes DejaVu Sans, icono PNG y rutas de datos XDG. Las fuentes están actualizadas para la nueva interfaz web.",
       "meta.desc": "MultiPass by Critica — gestor de contraseñas de escritorio para Windows y Linux: cámara cifrada bajo una contraseña maestra, interfaz Liquid Glass en pywebview, 100 servicios, generador y evaluación de fortaleza, 7 temas, 241 idiomas, GUI y CLI." },
     pt: { "lg.t": "Nova interface — pywebview e Liquid Glass",
       "lg.d": "A interface foi reescrita em pywebview + HTML/CSS/JS. Liquid Glass de verdade: CSS backdrop-filter: blur, fundo aurora animado, ruído, painéis de vidro e janelas modais, brilhos em gradiente e barra de título sem moldura. O backend em Python foi mantido: criptografia, 241 idiomas, gerador, temas, modo Ano-Novo, exportação/importação. A antiga interface Tk foi mantida como <code>src\\multipass_tk.py</code>.",
       "sv.t": "100 serviços integrados",
       "sv.d": "A lista de serviços cresceu de 50 para 100 entradas únicas: VK, Yandex, bancos, operadoras, marketplaces, entregas, cinemas, música, nuvens e mais.",
       "lx.t": "Versão Linux",
-      "lx.d": "Uma pasta própria <code>Desktop\\MultiPass\\Linux</code> com fontes e os scripts <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> e <code>build_linux.sh</code>. Moldura de janela nativa do Linux, tema Linux no estilo Yaru, fontes DejaVu Sans, ícone PNG e caminhos de dados XDG. As fontes foram atualizadas para a nova interface web.",
+      "lx.d": "Uma pasta própria <code>Linux/</code> com fontes e os scripts <code>run.sh</code>, <code>run-cli.sh</code>, <code>install.sh</code> e <code>build_linux.sh</code>. Moldura de janela nativa do Linux, tema Linux no estilo Yaru, fontes DejaVu Sans, ícone PNG e caminhos de dados XDG. As fontes foram atualizadas para a nova interface web.",
       "meta.desc": "MultiPass by Critica — gerenciador de senhas para Windows e Linux: cofre criptografado sob uma senha mestra, interface Liquid Glass em pywebview, 100 serviços, gerador e avaliação de força, 7 temas, 241 idiomas, GUI e CLI." },
     zh: { "lg.t": "全新界面 — pywebview 与 Liquid Glass",
       "lg.d": "界面使用 pywebview + HTML/CSS/JS 重写。真正的 Liquid Glass：CSS backdrop-filter: blur、动态 aurora 背景、噪点、玻璃面板与模态窗口、渐变高光和无边框标题栏。Python 后端保留：加密、241 种语言、生成器、主题、新年模式、导出/导入。旧版 Tk 界面保留为 <code>src\\multipass_tk.py</code>。",
       "sv.t": "100 个内置服务",
       "sv.d": "服务列表从 50 项扩展到 100 个不重复的服务：VK、Yandex、银行、运营商、电商平台、配送、影院、音乐、云盘等。",
       "lx.t": "Linux 版本",
-      "lx.d": "单独的 <code>Desktop\\MultiPass\\Linux</code> 文件夹，包含源码和脚本 <code>run.sh</code>、<code>run-cli.sh</code>、<code>install.sh</code>、<code>build_linux.sh</code>。原生 Linux 窗口边框、Yaru 风格 Linux 主题、DejaVu Sans 字体、PNG 图标和 XDG 数据路径。源码已适配新的网页界面。",
+      "lx.d": "单独的 <code>Linux/</code> 文件夹，包含源码和脚本 <code>run.sh</code>、<code>run-cli.sh</code>、<code>install.sh</code>、<code>build_linux.sh</code>。原生 Linux 窗口边框、Yaru 风格 Linux 主题、DejaVu Sans 字体、PNG 图标和 XDG 数据路径。源码已适配新的网页界面。",
       "meta.desc": "MultiPass by Critica — Windows 与 Linux 桌面密码管理器：主密码加密保险库、基于 pywebview 的 Liquid Glass 界面、100 个内置服务、密码生成与强度评估、7 套主题、241 种语言、GUI 与 CLI。" },
     ja: { "lg.t": "新しいインターフェース — pywebview と Liquid Glass",
       "lg.d": "インターフェースを pywebview + HTML/CSS/JS で書き直しました。本物の Liquid Glass：CSS backdrop-filter: blur、アニメーションする aurora 背景、ノイズ、ガラス調のパネルとモーダル、グラデーションのハイライト、フレームレスのタイトルバー。Python バックエンドはそのまま：暗号化、241 言語、ジェネレーター、テーマ、ニューイヤーモード、エクスポート/インポート。従来の Tk インターフェースは <code>src\\multipass_tk.py</code> として残しています。",
       "sv.t": "100 個の組み込みサービス",
       "sv.d": "サービスの候補が 50 件から 100 件に拡充：VK、Yandex、銀行、携帯通信会社、マーケットプレイス、配送、映画館、音楽、クラウドなど。",
       "lx.t": "Linux 版",
-      "lx.d": "専用の <code>Desktop\\MultiPass\\Linux</code> フォルダーにソースとスクリプト <code>run.sh</code>、<code>run-cli.sh</code>、<code>install.sh</code>、<code>build_linux.sh</code> を用意。ネイティブな Linux ウィンドウフレーム、Yaru 風の Linux テーマ、DejaVu Sans フォント、PNG アイコン、XDG のデータ保存パス。ソースは新しい Web インターフェースに対応済みです。",
+      "lx.d": "専用の <code>Linux/</code> フォルダーにソースとスクリプト <code>run.sh</code>、<code>run-cli.sh</code>、<code>install.sh</code>、<code>build_linux.sh</code> を用意。ネイティブな Linux ウィンドウフレーム、Yaru 風の Linux テーマ、DejaVu Sans フォント、PNG アイコン、XDG のデータ保存パス。ソースは新しい Web インターフェースに対応済みです。",
       "meta.desc": "MultiPass by Critica — Windows / Linux 向けデスクトップ パスワードマネージャー：マスター パスワードで暗号化された保管庫、pywebview による Liquid Glass インターフェース、100 個の組み込みサービス、生成と強度評価、7 テーマ、241 言語、GUI と CLI。" }
   };
   (function () {
