@@ -152,7 +152,3 @@ All data lives next to the executable (or the project root when run from source)
 - On Windows the vault, backups and export files are marked hidden.
 - This is a local, offline tool: it does not sync, does not phone home and does not store any data outside the project folder.
 
-## License
-
-Add a `LICENSE` file before publishing. © Critica.
-
