@@ -386,18 +386,38 @@
     .totop{transition:none !important}
   }
 
-  /* ---------- custom cursor ---------- */
-  .cur-dot, .cur-ring{display:none; position:fixed; left:0; top:0; z-index:100; pointer-events:none; border-radius:50%;
-    opacity:0; transform:translate3d(-100px, -100px, 0) translate(-50%, -50%);
-    transition:width .2s ease, height .2s ease, border-color .2s ease, background-color .2s ease, opacity .2s ease}
+  /* ---------- custom cursor: arrow ---------- */
   @media (pointer: fine){
-    html.has-cursor, html.has-cursor *{cursor:none !important}
-    html.has-cursor .cur-dot, html.has-cursor .cur-ring{display:block; opacity:1}
+    html.has-cursor, html.has-cursor *{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%202%20L4%2020.5%20L8.6%2016.2%20L11.6%2022.5%20L14.5%2021.1%20L11.5%2015%20L18.2%2015%20Z%22%20fill%3D%22%23A78BFA%22%20stroke%3D%22%230B0B10%22%20stroke-width%3D%221.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E") 4 2, auto}
+    html.has-cursor a, html.has-cursor button, html.has-cursor summary, html.has-cursor .chip,
+    html.has-cursor .tab, html.has-cursor .card, html.has-cursor .totop{ cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%202%20L4%2020.5%20L8.6%2016.2%20L11.6%2022.5%20L14.5%2021.1%20L11.5%2015%20L18.2%2015%20Z%22%20fill%3D%22%237DD3FC%22%20stroke%3D%22%230B0B10%22%20stroke-width%3D%221.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E") 4 2, pointer }
   }
-  .cur-dot{width:6px; height:6px; background:var(--accent); box-shadow:0 0 10px color-mix(in srgb, var(--accent) 80%, transparent)}
-  .cur-ring{width:30px; height:30px; border:1.5px solid color-mix(in srgb, var(--accent) 75%, transparent)}
-  .cur-ring.hover{width:50px; height:50px; border-color:var(--accent-2); background:color-mix(in srgb, var(--accent) 12%, transparent)}
-  .cur-ring.down{width:20px; height:20px; background:color-mix(in srgb, var(--accent) 28%, transparent)}
+
+  /* ---------- feature details modal ---------- */
+  .card{cursor:pointer}
+  .card:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+  .card-more{display:inline-flex; align-items:center; gap:5px; margin-top:12px; font-size:12.5px; font-weight:700;
+    letter-spacing:.02em; color:var(--accent); opacity:.85; transition:opacity .2s ease}
+  .card-more::after{content:"→"; font-size:13px; transition:transform .2s ease}
+  .card:hover .card-more{opacity:1}
+  .card:hover .card-more::after{transform:translateX(3px)}
+  .modal{position:fixed; inset:0; z-index:95; display:grid; place-items:center; padding:22px}
+  .modal[hidden]{display:none}
+  .modal-back{position:absolute; inset:0; background:rgba(5,5,10,.62); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    opacity:0; transition:opacity .25s ease}
+  .modal-box{position:relative; width:min(620px, 100%); max-height:min(82vh, 760px); overflow:auto; border-radius:20px;
+    border:1px solid var(--border-hi); background:var(--surface); box-shadow:var(--shadow); padding:26px 26px 24px;
+    opacity:0; transform:translateY(14px) scale(.97); transition:opacity .25s ease, transform .3s cubic-bezier(.2,.7,.2,1)}
+  .modal.open .modal-back{opacity:1}
+  .modal.open .modal-box{opacity:1; transform:none}
+  .modal-box .card-ico{margin:0 0 14px}
+  .modal-box h3{font-size:22px; margin:0 0 12px; letter-spacing:-.01em; padding-right:34px}
+  .modal-body{color:var(--muted); font-size:15px; line-height:1.62}
+  .modal-x{position:absolute; top:14px; right:14px; width:36px; height:36px; border-radius:10px; border:1px solid var(--border-hi);
+    background:transparent; color:var(--muted); display:grid; place-items:center; transition:color .2s, border-color .2s}
+  .modal-x:hover{color:var(--text); border-color:var(--accent)}
+  .modal-x svg{width:16px; height:16px}
+  @media (max-width: 560px){ .modal{padding:14px} .modal-box{padding:22px 18px 20px} .modal-box h3{font-size:19px} }
 
 </style>
 </head>
@@ -799,8 +819,18 @@ multipass.exe
 </button>
 <div class="toast" id="eeToast" role="status" aria-live="polite"></div>
 <span id="eeState" hidden>ny:off</span>
-<div class="cur-dot" id="curDot" aria-hidden="true"></div>
-<div class="cur-ring" id="curRing" aria-hidden="true"></div>
+
+<div class="modal" id="cardModal" hidden>
+  <div class="modal-back" id="modalBack"></div>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button type="button" class="modal-x" id="modalX" aria-label="Закрыть" data-i18n-aria="modal.close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="card-ico" id="modalIco" aria-hidden="true"></div>
+    <h3 id="modalTitle"></h3>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -2493,53 +2523,241 @@ multipass.exe
     if (partyBuf === "party") { partyBuf = ""; partyRain(); }
   });
 
-  /* ---------- custom cursor ---------- */
+  /* ---------- custom cursor: enable CSS arrow cursor on fine pointers ---------- */
   var finePointer = false;
   try { finePointer = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches); } catch (e) {}
-  var curDot = document.getElementById("curDot");
-  var curRing = document.getElementById("curRing");
-  if (finePointer && curDot && curRing) {
-    document.documentElement.classList.add("has-cursor");
-    var curX = -100, curY = -100, ringX = -100, ringY = -100, curRaf = null;
-    var curSetDot = function (x, y) {
-      curDot.style.transform = "translate3d(" + x + "px," + y + "px,0) translate(-50%,-50%)";
-    };
-    var curSetRing = function (x, y) {
-      curRing.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) translate(-50%,-50%)";
-    };
-    function curTick() {
-      ringX += (curX - ringX) * 0.22;
-      ringY += (curY - ringY) * 0.22;
-      curSetRing(ringX, ringY);
-      if (Math.abs(curX - ringX) > 0.4 || Math.abs(curY - ringY) > 0.4) {
-        curRaf = requestAnimationFrame(curTick);
-      } else {
-        curRaf = null;
-      }
+  if (finePointer) document.documentElement.classList.add("has-cursor");
+
+  /* ---------- feature cards: click -> details modal ---------- */
+  var CARD_TEXT = {
+"ru": {
+"card.more": "Подробнее",
+"modal.close": "Закрыть",
+"det.f1": "Все записи лежат в одном файле data/multipass.dat и шифруются под мастер-паролем. Ключ выводится из пароля через scrypt (N=2^15, r=8, p=1), данные шифруются потоком на HMAC-SHA256, а целостность проверяется HMAC (encrypt-then-MAC). Без мастер-пароля расшифровать файл невозможно — восстановления нет.",
+"det.f2": "Четыре готовых пресета — «Надёжный», «Удобный», «PIN-код» и «Парольная фраза» — и свой режим: длина от 4 до 64 символов, строчные и заглавные буквы, цифры, символы и опция «исключить похожие символы». Сгенерированный пароль никогда не совпадёт с мастер-паролем.",
+"det.f3": "Каждый пароль оценивается по zxcvbn — движку, который учитывает словари, даты и повторы. Четыре уровня: «Низкий», «Средний», «Высокий» и «Легенда» — с цветной шкалой прямо в списке записей.",
+"det.f4": "Все записи можно выгрузить в один файл MPX2, зашифрованный паролем, и загрузить обратно на другом компьютере. Это удобно для переноса хранилища или резервной копии — файл защищён даже при пересылке.",
+"det.f5": "Все строки интерфейса переведены на 241 язык — от русского, английского и казахского до редких и региональных языков. Язык переключается в боковой панели приложения и запоминается.",
+"det.f6": "Веб-интерфейс Liquid Glass на pywebview с 7 темами, поиском и горячими клавишами — и консольный CLI с тем же хранилищем: те же записи, те же команды, всё из терминала.",
+"det.f7": "Перед каждым сохранением предыдущая версия хранилища копируется в backups/multipass.bak, а сам файл заменяется атомарно — при сбое данные не потеряются.",
+"det.f8": "Готовая сборка не требует Python: скачайте установщик или запустите multipass.exe и multipass-cli.exe из папки Windows. Установщик поддерживает 241 язык, создаёт ярлыки и добавляет деинсталлятор; старое текстовое хранилище data/multipass.txt при первом запуске автоматически преобразуется в зашифрованное.",
+"det.lg": "Интерфейс переписан на pywebview + HTML/CSS/JS: настоящий Liquid Glass с CSS backdrop-filter: blur, анимированный aurora-фон, шум, стеклянные панели и модальные окна, градиентные блики и безрамочная строка заголовка. Python-бэкенд сохранён: шифрование, языки, генератор, темы, новогодний режим и экспорт/импорт работают как раньше.",
+"det.sv": "При добавлении записи поле «Сервис» подсказывает 100 популярных сервисов: VK, Яндекс, банки, мобильные операторы, маркетплейсы, доставки, кинотеатры, музыка, облака и другие. Достаточно начать вводить название.",
+"det.lx": "Отдельная папка Linux/ с исходниками и скриптами run.sh, run-cli.sh, install.sh и build_linux.sh. Нативная оконная рамка Linux, тема Linux в стиле Yaru, шрифты DejaVu Sans, PNG-иконка и XDG-пути хранения данных.",
+"det.t20": "В записи можно сохранить секрет TOTP — строку base32 или ссылку otpauth://. Приложение покажет текущий одноразовый код с обратным отсчётом и скопирует его в один клик, чтобы войти на сайт с двухфакторной защитой.",
+"det.au": "Встроенный отчёт проверяет все записи и находит слабые, повторяющиеся, устаревшие (старше 180 дней) и короткие пароли. Показывает общую оценку и список проблем по каждой записи — в GUI и в CLI (пункт меню 12).",
+"det.rich": "Категории, теги, заметки, вложения до 10 МБ на файл (25 МБ на запись) и история паролей — до 20 прошлых значений с возможностью восстановить любое. Фильтры по категориям и тегам, поиск по сервису, логину и тегам, сортировка по закреплённым и избранным.",
+"det.desk": "Значок в системном трее, глобальные горячие клавиши Ctrl+Alt+M (показать/скрыть), Ctrl+Alt+L (блокировка) и Ctrl+Alt+A (автоввод), автоввод логина и пароля через Win32 API и автоочистка буфера обмена. Таймер автоблокировки, время очистки буфера и поведение при закрытии настраиваются в settings.json.",
+"det.ny": "Кнопка «🎄 Перейти в новогодний режим» в окне настроек включает тему Midnight и добавляет под шапкой окна гирлянду с мерцающими лампочками, ёлочными шариками и снежинками, а заголовок окна меняет на «MultiPass ❄». Повторное нажатие убирает украшения, а выбор другой темы отключает режим автоматически."
+},
+"en": {
+"card.more": "Learn more",
+"modal.close": "Close",
+"det.f1": "All entries live in one file, data/multipass.dat, encrypted under your master password. The key is derived via scrypt (N=2^15, r=8, p=1), data is encrypted with an HMAC-SHA256 stream and integrity is verified with HMAC (encrypt-then-MAC). Without the master password the file cannot be decrypted — there is no recovery.",
+"det.f2": "Four ready presets — Strong, Easy, PIN and Passphrase — plus a custom mode: length from 4 to 64 characters, lowercase and uppercase letters, digits, symbols and an “exclude similar characters” option. A generated password never equals your master password.",
+"det.f3": "Every password is scored with zxcvbn, an engine that accounts for dictionaries, dates and repeats. Four levels: Low, Medium, High and Legend — with a colour bar right in the entry list.",
+"det.f4": "All entries can be exported to a single MPX2 file encrypted with a password and imported back on another computer. Handy for moving the vault or keeping a backup — the file stays protected even in transit.",
+"det.f5": "Every interface string is translated into 241 languages — from Russian, English and Kazakh to rare and regional languages. The language is switched in the side panel of the app and remembered.",
+"det.f6": "A Liquid Glass web interface on pywebview with 7 themes, search and hotkeys — and a console CLI over the same vault: same entries, same commands, everything from the terminal.",
+"det.f7": "Before every save the previous vault version is copied to backups/multipass.bak, and the file itself is replaced atomically — a crash won’t lose your data.",
+"det.f8": "The ready build needs no Python: download the installer or run multipass.exe and multipass-cli.exe from the Windows folder. The installer supports 241 languages, creates shortcuts and adds an uninstaller; the old plain-text vault data/multipass.txt is converted to the encrypted one automatically on first run.",
+"det.lg": "The interface is rewritten in pywebview + HTML/CSS/JS: true Liquid Glass with CSS backdrop-filter: blur, an animated aurora background, noise, glass panels and modals, gradient highlights and a frameless title bar. The Python backend is kept: encryption, languages, generator, themes, New Year mode and export/import work as before.",
+"det.sv": "When adding an entry, the Service field suggests 100 popular services: VK, Yandex, banks, mobile operators, marketplaces, delivery, cinemas, music, clouds and more. Just start typing the name.",
+"det.lx": "A separate Linux/ folder with sources and the run.sh, run-cli.sh, install.sh and build_linux.sh scripts. Native Linux window frame, a Linux theme in the Yaru style, DejaVu Sans fonts, a PNG icon and XDG data paths.",
+"det.t20": "An entry can store a TOTP secret — a base32 string or an otpauth:// link. The app shows the current one-time code with a countdown and copies it in one click so you can sign in to two-factor-protected sites.",
+"det.au": "A built-in report scans all entries and finds weak, reused, outdated (older than 180 days) and short passwords. It gives an overall score and lists issues per entry — in the GUI and in the CLI (menu item 12).",
+"det.rich": "Categories, tags, notes, attachments up to 10 MB per file (25 MB per entry) and password history — up to 20 previous values, any of which can be restored. Filter by category and tags, search by service, login and tags, with pinned and favorite entries sorted first.",
+"det.desk": "System tray icon, global hotkeys Ctrl+Alt+M (show/hide), Ctrl+Alt+L (lock) and Ctrl+Alt+A (auto-type), auto-type of login and password via the Win32 API and clipboard auto-clear. The auto-lock timer, clipboard clear time and close behaviour are configured in settings.json.",
+"det.ny": "The “🎄 Switch to New Year mode” button in the settings window turns on the Midnight theme and adds a garland with twinkling bulbs, baubles and snowflakes under the window header, and changes the window title to “MultiPass ❄”. Pressing it again removes the decorations; picking another theme turns the mode off automatically."
+},
+"de": {
+"card.more": "Mehr erfahren",
+"modal.close": "Schließen",
+"det.f1": "Alle Einträge liegen in einer Datei data/multipass.dat und werden mit dem Master-Passwort verschlüsselt. Der Schlüssel wird per scrypt abgeleitet (N=2^15, r=8, p=1), die Daten laufen durch einen HMAC-SHA256-Strom, und die Integrität prüft ein HMAC (encrypt-then-MAC). Ohne Master-Passwort lässt sich die Datei nicht entschlüsseln — eine Wiederherstellung gibt es nicht.",
+"det.f2": "Vier Voreinstellungen — Sicher, Einfach, PIN und Passphrase — plus ein eigener Modus: Länge 4 bis 64 Zeichen, Klein- und Großbuchstaben, Ziffern, Sonderzeichen und die Option „ähnliche Zeichen ausschließen“. Ein erzeugtes Passwort entspricht nie dem Master-Passwort.",
+"det.f3": "Jedes Passwort wird mit zxcvbn bewertet — einer Engine, die Wörterbücher, Daten und Wiederholungen berücksichtigt. Vier Stufen: Niedrig, Mittel, Hoch und Legende — mit farbiger Skala direkt in der Eintragsliste.",
+"det.f4": "Alle Einträge lassen sich in eine einzelne MPX2-Datei exportieren, die mit einem Passwort verschlüsselt wird, und auf einem anderen Rechner wieder importieren. Praktisch für Umzug oder Backup — die Datei bleibt auch unterwegs geschützt.",
+"det.f5": "Alle Oberflächentexte sind in 241 Sprachen übersetzt — von Russisch, Englisch und Kasachisch bis zu seltenen und regionalen Sprachen. Die Sprache wird in der Seitenleiste umgeschaltet und gespeichert.",
+"det.f6": "Eine Liquid-Glass-Weboberfläche auf pywebview mit 7 Themes, Suche und Hotkeys — und ein Konsolen-CLI auf demselben Tresor: gleiche Einträge, gleiche Befehle, alles aus dem Terminal.",
+"det.f7": "Vor jedem Speichern wird die vorherige Version des Tresors nach backups/multipass.bak kopiert, und die Datei selbst wird atomar ersetzt — bei einem Absturz gehen keine Daten verloren.",
+"det.f8": "Das fertige Build braucht kein Python: Installer herunterladen oder multipass.exe und multipass-cli.exe aus dem Ordner Windows starten. Der Installer unterstützt 241 Sprachen, legt Verknüpfungen an und fügt einen Deinstaller hinzu; der alte Klartext-Tresor data/multipass.txt wird beim ersten Start automatisch verschlüsselt.",
+"det.lg": "Die Oberfläche wurde auf pywebview + HTML/CSS/JS umgeschrieben: echtes Liquid Glass mit CSS backdrop-filter: blur, animierter Aurora-Hintergrund, Rauschen, Glasflächen und Modale, Farbverlauf-Glanzlichter und rahmenlose Titelleiste. Das Python-Backend bleibt: Verschlüsselung, Sprachen, Generator, Themes, Neujahrsmodus und Export/Import funktionieren wie zuvor.",
+"det.sv": "Beim Anlegen eines Eintrags schlägt das Feld „Dienst“ 100 beliebte Dienste vor: VK, Yandex, Banken, Mobilfunkanbieter, Marktplätze, Lieferdienste, Kinos, Musik, Clouds und mehr. Es reicht, den Namen anzutippen.",
+"det.lx": "Ein eigener Ordner Linux/ mit Quellcode und den Skripten run.sh, run-cli.sh, install.sh und build_linux.sh. Nativer Linux-Fensterrahmen, ein Linux-Theme im Yaru-Stil, DejaVu-Sans-Schriften, PNG-Symbol und XDG-Datenpfade.",
+"det.t20": "Im Eintrag lässt sich ein TOTP-Geheimnis speichern — ein Base32-Text oder ein otpauth://-Link. Die App zeigt den aktuellen Einmalcode mit Countdown und kopiert ihn mit einem Klick, um sich bei Seiten mit Zwei-Faktor-Schutz anzumelden.",
+"det.au": "Ein eingebauter Bericht prüft alle Einträge und findet schwache, wiederverwendete, veraltete (älter als 180 Tage) und kurze Passwörter. Er zeigt eine Gesamtbewertung und Probleme je Eintrag — in der GUI und im CLI (Menüpunkt 12).",
+"det.rich": "Kategorien, Tags, Notizen, Anhänge bis 10 MB pro Datei (25 MB pro Eintrag) und Passwortverlauf — bis zu 20 frühere Werte, von denen sich jeder wiederherstellen lässt. Filtern nach Kategorie und Tags, Suche nach Dienst, Login und Tags, angeheftete und Favoriten-Einträge zuerst.",
+"det.desk": "Symbol im Infobereich, globale Hotkeys Ctrl+Alt+M (Anzeigen/Ausblenden), Ctrl+Alt+L (Sperren) und Ctrl+Alt+A (Auto-Eingabe), Auto-Eingabe von Login und Passwort über die Win32-API und automatisches Leeren der Zwischenablage. Auto-Sperrzeit, Leerungszeit und Schließverhalten werden in settings.json eingestellt.",
+"det.ny": "Die Schaltfläche „🎄 Neujahrsmodus einschalten“ im Einstellungsfenster aktiviert das Midnight-Theme, hängt unter die Fensterleiste eine Girlande mit blinkenden Lämpchen, Kugeln und Schneeflocken und ändert den Fenstertitel in „MultiPass ❄“. Ein weiterer Klick entfernt den Schmuck; ein anderes Theme schaltet den Modus automatisch aus."
+},
+"fr": {
+"card.more": "En savoir plus",
+"modal.close": "Fermer",
+"det.f1": "Toutes les entrées tiennent dans un seul fichier data/multipass.dat, chiffré sous votre mot de passe maître. La clé est dérivée par scrypt (N=2^15, r=8, p=1), les données passent par un flux HMAC-SHA256 et l’intégrité est vérifiée par HMAC (encrypt-then-MAC). Sans le mot de passe maître, le fichier est indéchiffrable — aucune récupération n’est possible.",
+"det.f2": "Quatre préréglages — Fort, Simple, Code PIN et Phrase de passe — et un mode personnalisé : longueur de 4 à 64 caractères, minuscules et majuscules, chiffres, symboles et l’option « exclure les caractères similaires ». Un mot de passe généré n’est jamais égal au mot de passe maître.",
+"det.f3": "Chaque mot de passe est évalué par zxcvbn, un moteur qui tient compte des dictionnaires, des dates et des répétitions. Quatre niveaux : Faible, Moyen, Fort et Légende — avec une barre colorée directement dans la liste.",
+"det.f4": "Toutes les entrées peuvent être exportées dans un seul fichier MPX2 chiffré par mot de passe, puis réimportées sur un autre ordinateur. Pratique pour déplacer le coffre ou faire une sauvegarde — le fichier reste protégé même en transit.",
+"det.f5": "Toutes les chaînes de l’interface sont traduites en 241 langues — du russe, de l’anglais et du kazakh aux langues rares et régionales. La langue se change dans le panneau latéral de l’application et est mémorisée.",
+"det.f6": "Une interface web Liquid Glass sur pywebview avec 7 thèmes, recherche et raccourcis — et un CLI en console sur le même coffre : mêmes entrées, mêmes commandes, tout depuis le terminal.",
+"det.f7": "Avant chaque enregistrement, la version précédente du coffre est copiée dans backups/multipass.bak, et le fichier lui-même est remplacé de façon atomique — un plantage ne fait rien perdre.",
+"det.f8": "La version prête à l’emploi ne demande pas Python : téléchargez l’installateur ou lancez multipass.exe et multipass-cli.exe depuis le dossier Windows. L’installateur gère 241 langues, crée des raccourcis et ajoute un désinstalleur ; l’ancien coffre texte data/multipass.txt est converti automatiquement au premier lancement.",
+"det.lg": "L’interface est réécrite en pywebview + HTML/CSS/JS : vrai Liquid Glass avec CSS backdrop-filter: blur, fond aurora animé, bruit, panneaux en verre et fenêtres modales, reflets dégradés et barre de titre sans bordure. Le backend Python est conservé : chiffrement, langues, générateur, thèmes, mode Nouvel An et export/import fonctionnent comme avant.",
+"det.sv": "À la création d’une entrée, le champ « Service » propose 100 services populaires : VK, Yandex, banques, opérateurs mobiles, marketplaces, livraisons, cinémas, musique, clouds, etc. Il suffit de commencer à taper le nom.",
+"det.lx": "Un dossier Linux/ distinct avec les sources et les scripts run.sh, run-cli.sh, install.sh et build_linux.sh. Cadre de fenêtre Linux natif, thème Linux de style Yaru, polices DejaVu Sans, icône PNG et chemins de données XDG.",
+"det.t20": "Une entrée peut stocker un secret TOTP — une chaîne base32 ou un lien otpauth://. L’application affiche le code à usage unique en cours avec un compte à rebours et le copie en un clic pour se connecter aux sites protégés par 2FA.",
+"det.au": "Un rapport intégré parcourt toutes les entrées et détecte les mots de passe faibles, réutilisés, anciens (plus de 180 jours) et courts. Il affiche une note globale et la liste des problèmes par entrée — dans la GUI et dans la CLI (point de menu 12).",
+"det.rich": "Catégories, étiquettes, notes, pièces jointes jusqu’à 10 Mo par fichier (25 Mo par entrée) et historique des mots de passe — jusqu’à 20 anciennes valeurs, toutes restaurables. Filtres par catégorie et étiquettes, recherche par service, identifiant et étiquettes, épinglés et favoris en tête.",
+"det.desk": "Icône dans la zone de notification, raccourcis globaux Ctrl+Alt+M (afficher/masquer), Ctrl+Alt+L (verrouiller) et Ctrl+Alt+A (saisie automatique), saisie automatique du login et du mot de passe via l’API Win32 et effacement automatique du presse-papiers. Délai de verrouillage, effacement et comportement à la fermeture se règlent dans settings.json.",
+"det.ny": "Le bouton « 🎄 Passer en mode Nouvel An » dans les réglages active le thème Midnight, ajoute sous l’en-tête une guirlande de lampes clignotantes, boules et flocons, et remplace le titre de la fenêtre par « MultiPass ❄ ». Un second clic retire les décorations ; un autre thème désactive le mode automatiquement."
+},
+"es": {
+"card.more": "Más información",
+"modal.close": "Cerrar",
+"det.f1": "Todas las entradas viven en un solo archivo data/multipass.dat, cifrado con su contraseña maestra. La clave se deriva con scrypt (N=2^15, r=8, p=1), los datos pasan por un flujo HMAC-SHA256 y la integridad se comprueba con HMAC (encrypt-then-MAC). Sin la contraseña maestra el archivo no se puede descifrar: no hay recuperación.",
+"det.f2": "Cuatro ajustes listos — Fuerte, Fácil, PIN y Frase de contraseña — y un modo propio: longitud de 4 a 64 caracteres, minúsculas y mayúsculas, dígitos, símbolos y la opción «excluir caracteres similares». Una contraseña generada nunca coincide con la contraseña maestra.",
+"det.f3": "Cada contraseña se evalúa con zxcvbn, un motor que tiene en cuenta diccionarios, fechas y repeticiones. Cuatro niveles: Bajo, Medio, Alto y Leyenda — con una barra de colores en la propia lista.",
+"det.f4": "Todas las entradas se pueden exportar a un único archivo MPX2 cifrado con una contraseña e importar de vuelta en otro equipo. Útil para mudar la cámara o guardar una copia: el archivo sigue protegido incluso en tránsito.",
+"det.f5": "Todas las cadenas de la interfaz están traducidas a 241 idiomas — del ruso, inglés y kazajo a idiomas raros y regionales. El idioma se cambia en el panel lateral de la app y se recuerda.",
+"det.f6": "Una interfaz web Liquid Glass sobre pywebview con 7 temas, búsqueda y atajos — y un CLI de consola sobre la misma cámara: las mismas entradas, los mismos comandos, todo desde la terminal.",
+"det.f7": "Antes de cada guardado, la versión anterior de la cámara se copia a backups/multipass.bak y el archivo se sustituye de forma atómica: un fallo no le hará perder los datos.",
+"det.f8": "La versión lista no necesita Python: descargue el instalador o ejecute multipass.exe y multipass-cli.exe desde la carpeta Windows. El instalador admite 241 idiomas, crea accesos directos y añade un desinstalador; la antigua cámara de texto data/multipass.txt se convierte automáticamente al primer inicio.",
+"det.lg": "La interfaz está reescrita en pywebview + HTML/CSS/JS: verdadero Liquid Glass con CSS backdrop-filter: blur, fondo aurora animado, ruido, paneles de vidrio y ventanas modales, brillos degradados y barra de título sin marco. El backend de Python se conserva: cifrado, idiomas, generador, temas, modo Año Nuevo y exportación/importación funcionan igual que antes.",
+"det.sv": "Al añadir una entrada, el campo «Servicio» sugiere 100 servicios populares: VK, Yandex, bancos, operadores móviles, marketplaces, entregas, cines, música, nubes y más. Basta con empezar a escribir el nombre.",
+"det.lx": "Una carpeta propia Linux/ con las fuentes y los scripts run.sh, run-cli.sh, install.sh y build_linux.sh. Marco de ventana nativo de Linux, tema Linux al estilo Yaru, fuentes DejaVu Sans, icono PNG y rutas de datos XDG.",
+"det.t20": "Una entrada puede guardar un secreto TOTP: una cadena base32 o un enlace otpauth://. La app muestra el código de un solo uso actual con cuenta atrás y lo copia con un clic para entrar en sitios con verificación en dos pasos.",
+"det.au": "Un informe integrado revisa todas las entradas y encuentra contraseñas débiles, reutilizadas, antiguas (más de 180 días) y cortas. Da una valoración general y enumera los problemas por entrada — en la GUI y en la CLI (punto de menú 12).",
+"det.rich": "Categorías, etiquetas, notas, adjuntos de hasta 10 MB por archivo (25 MB por entrada) e historial de contraseñas: hasta 20 valores anteriores, todos restaurables. Filtros por categoría y etiquetas, búsqueda por servicio, usuario y etiquetas, fijados y favoritos primero.",
+"det.desk": "Icono en la bandeja del sistema, atajos globales Ctrl+Alt+M (mostrar/ocultar), Ctrl+Alt+L (bloquear) y Ctrl+Alt+A (autorrelleno), autorrelleno de usuario y contraseña mediante la API de Win32 y limpieza automática del portapapeles. El temporizador de autobloqueo, la limpieza y el comportamiento al cerrar se ajustan en settings.json.",
+"det.ny": "El botón «🎄 Cambiar a modo Año Nuevo» de los ajustes activa el tema Midnight, añade bajo la cabecera una guirnalda con bombillas parpadeantes, bolas y copos, y cambia el título de la ventana a «MultiPass ❄». Pulsarlo de nuevo quita los adornos; otro tema desactiva el modo automáticamente."
+},
+"pt": {
+"card.more": "Saiba mais",
+"modal.close": "Fechar",
+"det.f1": "Todas as entradas ficam em um único arquivo data/multipass.dat, criptografado com sua senha mestra. A chave é derivada por scrypt (N=2^15, r=8, p=1), os dados passam por um fluxo HMAC-SHA256 e a integridade é verificada com HMAC (encrypt-then-MAC). Sem a senha mestra o arquivo não pode ser descriptografado — não há recuperação.",
+"det.f2": "Quatro predefinições prontas — Forte, Fácil, PIN e Frase-senha — e um modo próprio: comprimento de 4 a 64 caracteres, minúsculas e maiúsculas, dígitos, símbolos e a opção «excluir caracteres semelhantes». Uma senha gerada nunca é igual à senha mestra.",
+"det.f3": "Cada senha é avaliada pelo zxcvbn, um mecanismo que considera dicionários, datas e repetições. Quatro níveis: Baixo, Médio, Alto e Lenda — com uma barra colorida direto na lista.",
+"det.f4": "Todas as entradas podem ser exportadas para um único arquivo MPX2 criptografado com senha e importadas de volta em outro computador. Útil para mudar o cofre ou guardar um backup — o arquivo continua protegido mesmo em trânsito.",
+"det.f5": "Todas as strings da interface estão traduzidas em 241 idiomas — do russo, inglês e cazaque a idiomas raros e regionais. O idioma é trocado no painel lateral do app e fica salvo.",
+"det.f6": "Uma interface web Liquid Glass em pywebview com 7 temas, busca e atalhos — e um CLI de console sobre o mesmo cofre: mesmas entradas, mesmos comandos, tudo pelo terminal.",
+"det.f7": "Antes de cada gravação, a versão anterior do cofre é copiada para backups/multipass.bak e o arquivo é substituído de forma atômica — uma falha não faz você perder os dados.",
+"det.f8": "A versão pronta não precisa de Python: baixe o instalador ou execute multipass.exe e multipass-cli.exe da pasta Windows. O instalador suporta 241 idiomas, cria atalhos e adiciona um desinstalador; o antigo cofre em texto data/multipass.txt é convertido automaticamente na primeira execução.",
+"det.lg": "A interface foi reescrita em pywebview + HTML/CSS/JS: Liquid Glass de verdade com CSS backdrop-filter: blur, fundo aurora animado, ruído, painéis de vidro e janelas modais, brilhos em gradiente e barra de título sem moldura. O backend em Python foi mantido: criptografia, idiomas, gerador, temas, modo Ano-Novo e exportação/importação funcionam como antes.",
+"det.sv": "Ao adicionar uma entrada, o campo «Serviço» sugere 100 serviços populares: VK, Yandex, bancos, operadoras, marketplaces, entregas, cinemas, música, nuvens e mais. Basta começar a digitar o nome.",
+"det.lx": "Uma pasta própria Linux/ com fontes e os scripts run.sh, run-cli.sh, install.sh e build_linux.sh. Moldura de janela nativa do Linux, tema Linux no estilo Yaru, fontes DejaVu Sans, ícone PNG e caminhos de dados XDG.",
+"det.t20": "Uma entrada pode guardar um segredo TOTP — uma string base32 ou um link otpauth://. O app mostra o código de uso único atual com contagem regressiva e o copia com um clique para entrar em sites com verificação em duas etapas.",
+"det.au": "Um relatório integrado percorre todas as entradas e encontra senhas fracas, reutilizadas, antigas (mais de 180 dias) e curtas. Dá uma pontuação geral e lista os problemas por entrada — na GUI e na CLI (item de menu 12).",
+"det.rich": "Categorias, tags, notas, anexos de até 10 MB por arquivo (25 MB por entrada) e histórico de senhas — até 20 valores anteriores, todos restauráveis. Filtros por categoria e tags, busca por serviço, login e tags, fixados e favoritos primeiro.",
+"det.desk": "Ícone na bandeja do sistema, atalhos globais Ctrl+Alt+M (mostrar/ocultar), Ctrl+Alt+L (bloquear) e Ctrl+Alt+A (preenchimento automático), preenchimento automático de login e senha via API Win32 e limpeza automática da área de transferência. O tempo de bloqueio automático, a limpeza e o comportamento ao fechar ficam em settings.json.",
+"det.ny": "O botão «🎄 Mudar para modo Ano-Novo» nas configurações ativa o tema Midnight, adiciona sob o cabeçalho uma guirlanda com lâmpadas piscando, bolas e flocos, e troca o título da janela para «MultiPass ❄». Um segundo clique remove os enfeites; outro tema desliga o modo automaticamente."
+},
+"zh": {
+"card.more": "了解更多",
+"modal.close": "关闭",
+"det.f1": "所有记录都存放在单个文件 data/multipass.dat 中，用主密码加密。密钥通过 scrypt 派生（N=2^15，r=8，p=1），数据经 HMAC-SHA256 流加密，并用 HMAC 校验完整性（encrypt-then-MAC）。没有主密码就无法解密文件——也无法恢复。",
+"det.f2": "四个现成预设——「强密码」「易记」「PIN 码」「口令短语」——以及自定义模式：长度 4–64 个字符，可选小写、大写、数字、符号，以及「排除相似字符」。生成的密码永远不会与主密码相同。",
+"det.f3": "每个密码都用 zxcvbn 评估——它会考虑词典、日期和重复。四个等级：「低」「中」「高」「传说」——并在记录列表中显示彩色刻度。",
+"det.f4": "所有记录都可以导出为一个用密码加密的 MPX2 文件，并在另一台电脑上导入。方便迁移保险库或做备份——即使传输过程中文件也受保护。",
+"det.f5": "界面所有字符串已翻译成 241 种语言——从俄语、英语、哈萨克语到各种稀有和地区性语言。可在应用侧边栏切换语言并自动记住。",
+"det.f6": "基于 pywebview 的 Liquid Glass 网页界面，带 7 套主题、搜索和快捷键——再加上共用同一保险库的控制台 CLI：同样的记录、同样的命令，一切都在终端里完成。",
+"det.f7": "每次保存前，上一版保险库会复制到 backups/multipass.bak，文件本身以原子方式替换——崩溃也不会丢数据。",
+"det.f8": "免 Python 的现成版本：下载安装程序，或从 Windows 文件夹运行 multipass.exe 和 multipass-cli.exe。安装程序支持 241 种语言、创建快捷方式并附带卸载程序；首次启动时会自动把旧的明文保险库 data/multipass.txt 转为加密格式。",
+"det.lg": "界面使用 pywebview + HTML/CSS/JS 重写：真正的 Liquid Glass（CSS backdrop-filter: blur）、动态 aurora 背景、噪点、玻璃面板与模态窗口、渐变高光和无边框标题栏。Python 后端保留：加密、语言、生成器、主题、新年模式、导出/导入照常工作。",
+"det.sv": "添加记录时，「服务」输入框会提示 100 个热门服务：VK、Yandex、银行、移动运营商、电商平台、配送、影院、音乐、云盘等。只需开始输入名称即可。",
+"det.lx": "单独的 Linux/ 文件夹，包含源码和脚本 run.sh、run-cli.sh、install.sh、build_linux.sh。原生 Linux 窗口边框、Yaru 风格 Linux 主题、DejaVu Sans 字体、PNG 图标和 XDG 数据路径。",
+"det.t20": "一条记录可以保存 TOTP 密钥——base32 字符串或 otpauth:// 链接。应用会显示当前一次性验证码和倒计时，并可一键复制，用于登录开启两步验证的网站。",
+"det.au": "内置报告扫描所有记录，找出弱密码、重复使用的密码、过期密码（超过 180 天）和过短密码，给出总体评分并按记录列出问题——GUI 和 CLI（菜单第 12 项）中均有。",
+"det.rich": "分类、标签、备注、附件（单个文件最大 10 MB，每条记录 25 MB）和密码历史——最多 20 个旧密码，任意一个都能恢复。按分类和标签筛选，按服务、用户名和标签搜索，置顶和收藏优先排序。",
+"det.desk": "系统托盘图标、全局热键 Ctrl+Alt+M（显示/隐藏）、Ctrl+Alt+L（锁定）和 Ctrl+Alt+A（自动输入）、通过 Win32 API 自动输入用户名和密码，以及剪贴板自动清除。自动锁定计时、剪贴板清除时间和关闭行为在 settings.json 中设置。",
+"det.ny": "设置窗口中的「🎄 切换到新年模式」按钮会开启 Midnight 主题，在窗口标题栏下添加带闪烁灯泡、彩球和雪花的彩带，并把窗口标题改为「MultiPass ❄」。再次点击即可移除装饰；选择其他主题会自动关闭该模式。"
+},
+"ja": {
+"card.more": "詳しく見る",
+"modal.close": "閉じる",
+"det.f1": "すべてのエントリは 1 つのファイル data/multipass.dat に保存され、マスター パスワードで暗号化されます。鍵は scrypt（N=2^15、r=8、p=1）で導出し、データは HMAC-SHA256 ストリームで暗号化、整合性は HMAC（encrypt-then-MAC）で検証します。マスター パスワードがなければ復号できず、復元もできません。",
+"det.f2": "4 つのプリセット — 「強力」「簡単」「PIN」「パスフレーズ」 — とカスタム モード：長さ 4～64 文字、小文字・大文字・数字・記号、さらに「類似した文字を除外」オプション。生成したパスワードがマスター パスワードと一致することはありません。",
+"det.f3": "パスワードは zxcvbn で評価されます — 辞書・日付・繰り返しを考慮するエンジンです。レベルは「低」「中」「高」「伝説」の 4 段階で、エントリ一覧にカラーバーが表示されます。",
+"det.f4": "すべてのエントリをパスワードで暗号化した 1 つの MPX2 ファイルに書き出し、別のパソコンで読み込めます。保管庫の移行やバックアップに便利で、ファイルは転送中も保護されます。",
+"det.f5": "インターフェースのすべての文字列は 241 言語に翻訳されています — ロシア語、英語、カザフ語から希少・地域言語まで。言語はアプリのサイドバーで切り替えられ、記憶されます。",
+"det.f6": "pywebview の Liquid Glass ウェブ インターフェース（7 テーマ、検索、ホットキー対応）と、同じ保管庫を使うコンソール CLI：同じエントリ、同じコマンドを、すべてターミナルから扱えます。",
+"det.f7": "保存のたびに前のバージョンの保管庫が backups/multipass.bak にコピーされ、ファイル自体はアトミックに置き換えられます — クラッシュしてもデータは失われません。",
+"det.f8": "ビルド済み版は Python 不要：インストーラーをダウンロードするか、Windows フォルダーの multipass.exe と multipass-cli.exe を実行します。インストーラーは 241 言語対応で、ショートカットとアンインストーラーを作成し、初回起動時に旧テキスト保管庫 data/multipass.txt を自動で暗号化形式に変換します。",
+"det.lg": "インターフェースを pywebview + HTML/CSS/JS で書き直しました：CSS backdrop-filter: blur による本物の Liquid Glass、動く aurora 背景、ノイズ、ガラス調パネルとモーダル、グラデーションのハイライト、フレームレスのタイトルバー。Python バックエンドはそのまま：暗号化、言語、ジェネレーター、テーマ、ニューイヤーモード、エクスポート/インポートが従来どおり動きます。",
+"det.sv": "エントリ追加時、「サービス」欄が 100 個の定番サービス（VK、Yandex、銀行、携帯通信会社、マーケットプレイス、配送、映画館、音楽、クラウドなど）を候補表示します。名前を入力し始めるだけです。",
+"det.lx": "専用の Linux/ フォルダーにソースとスクリプト run.sh、run-cli.sh、install.sh、build_linux.sh を用意。ネイティブな Linux ウィンドウ フレーム、Yaru 風 Linux テーマ、DejaVu Sans フォント、PNG アイコン、XDG のデータ パス。",
+"det.t20": "エントリに TOTP シークレット（base32 文字列または otpauth:// リンク）を保存できます。アプリは現在のワンタイム コードを残り時間付きで表示し、ワンクリックでコピーして 2 段階認証のサイトにログインできます。",
+"det.au": "内蔵レポートが全エントリを検査し、弱い・使い回し・古い（180 日超）・短いパスワードを見つけます。総合スコアとエントリごとの問題を表示 — GUI と CLI（メニュー項目 12）で利用できます。",
+"det.rich": "カテゴリ、タグ、メモ、添付ファイル（1 ファイル最大 10 MB、1 エントリ 25 MB）、パスワード履歴 — 最大 20 件の過去パスワードを復元可能。カテゴリとタグで絞り込み、サービス・ログイン・タグで検索、ピン留めとお気に入りが先頭に並びます。",
+"det.desk": "システム トレイのアイコン、グローバル ホットキー Ctrl+Alt+M（表示/非表示）、Ctrl+Alt+L（ロック）、Ctrl+Alt+A（自動入力）、Win32 API によるログインとパスワードの自動入力、クリップボードの自動クリア。自動ロックのタイマー、クリア時間、閉じたときの動作は settings.json で設定します。",
+"det.ny": "設定ウィンドウの「🎄 ニューイヤーモードに切り替え」ボタンで Midnight テーマを有効にし、ウィンドウ上部に点滅する電球・オーナメント・雪の結晶のガーランドを追加、ウィンドウ タイトルを「MultiPass ❄」に変更します。もう一度押すと飾りが消え、別のテーマを選ぶと自動的に解除されます。"
+}
+};
+  (function () {
+    for (var lk in CARD_TEXT) {
+      if (!I18N[lk]) continue;
+      for (var ek in CARD_TEXT[lk]) I18N[lk][ek] = CARD_TEXT[lk][ek];
     }
-    document.addEventListener("pointermove", function (e) {
-      curX = e.clientX; curY = e.clientY;
-      curSetDot(curX, curY);
-      if (reduceMotion) {
-        ringX = curX; ringY = curY; curSetRing(ringX, ringY);
-      } else if (!curRaf) {
-        curRaf = requestAnimationFrame(curTick);
-      }
-    }, { passive: true });
-    document.addEventListener("pointerover", function (e) {
-      var t = e.target;
-      var hit = t && t.closest ? t.closest("a, button, .chip, .card, summary, .tab, [role=tab]") : null;
-      if (hit) curRing.classList.add("hover"); else curRing.classList.remove("hover");
-    });
-    document.addEventListener("pointerdown", function () { curRing.classList.add("down"); });
-    document.addEventListener("pointerup", function () { curRing.classList.remove("down"); });
-    document.addEventListener("mouseleave", function () {
-      curDot.style.opacity = "0"; curRing.style.opacity = "0";
-    });
-    document.addEventListener("mouseenter", function () {
-      curDot.style.opacity = "1"; curRing.style.opacity = "1";
-    });
+  })();
+
+  var featCards = document.querySelectorAll("#features .card");
+  var cardModal = document.getElementById("cardModal");
+  var modalIco = document.getElementById("modalIco");
+  var modalTitle = document.getElementById("modalTitle");
+  var modalBody = document.getElementById("modalBody");
+  var modalX = document.getElementById("modalX");
+  var modalBack = document.getElementById("modalBack");
+  var modalLastFocus = null;
+  var modalCloseTimer = null;
+
+  function openCardModal(card) {
+    if (!cardModal) return;
+    var h3 = card.querySelector("h3[data-i18n]");
+    var ico = card.querySelector(".card-ico");
+    var id = h3 ? (h3.getAttribute("data-i18n") || "").replace(/\.t$/, "") : "";
+    modalIco.innerHTML = ico ? ico.innerHTML : "";
+    modalTitle.innerHTML = h3 ? h3.innerHTML : "";
+    modalBody.innerHTML = t("det." + id);
+    modalLastFocus = document.activeElement;
+    if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = null; }
+    cardModal.hidden = false;
+    document.body.style.overflow = "hidden";
+    requestAnimationFrame(function () { cardModal.classList.add("open"); });
+    try { modalX.focus(); } catch (e) {}
   }
+  function closeCardModal() {
+    if (!cardModal || cardModal.hidden) return;
+    cardModal.classList.remove("open");
+    document.body.style.overflow = "";
+    if (modalCloseTimer) clearTimeout(modalCloseTimer);
+    modalCloseTimer = setTimeout(function () { cardModal.hidden = true; modalCloseTimer = null; }, 230);
+    if (modalLastFocus && modalLastFocus.focus) { try { modalLastFocus.focus(); } catch (e) {} }
+  }
+
+  for (var fi = 0; fi < featCards.length; fi++) {
+    (function (card) {
+      var content = card;
+      for (var ck = 0; ck < card.children.length; ck++) {
+        var ch = card.children[ck];
+        if (ch.tagName === "DIV" && ch.className.indexOf("card-ico") < 0) { content = ch; break; }
+      }
+      var more = document.createElement("span");
+      more.className = "card-more";
+      more.setAttribute("data-i18n", "card.more");
+      more.textContent = t("card.more");
+      content.appendChild(more);
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("aria-haspopup", "dialog");
+      card.addEventListener("click", function () { openCardModal(card); });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCardModal(card); }
+      });
+    })(featCards[fi]);
+  }
+  if (modalX) modalX.addEventListener("click", closeCardModal);
+  if (modalBack) modalBack.addEventListener("click", closeCardModal);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && cardModal && !cardModal.hidden) closeCardModal();
+  });
 
   applyLang(initial);
 
