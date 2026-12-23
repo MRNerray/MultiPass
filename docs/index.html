@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" data-theme="dark" data-ny="off">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -280,15 +280,52 @@
   @media (prefers-reduced-motion: reduce){
     *{transition:none !important; scroll-behavior:auto !important}
   }
+
+  /* ---------- easter eggs & New Year mode ---------- */
+  .toast{position:fixed; left:50%; bottom:26px; transform:translate(-50%, 14px); z-index:60;
+    max-width:min(92vw, 560px); padding:11px 18px; border-radius:12px; border:1px solid var(--border-hi);
+    background:var(--surface); color:var(--text); font-size:14px; line-height:1.45; text-align:center;
+    box-shadow:var(--shadow); opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease}
+  .toast.show{opacity:1; transform:translate(-50%, 0)}
+  .ny-decor{display:none; position:sticky; top:64px; z-index:19; line-height:0; pointer-events:none;
+    background:var(--bg); transition:background-color .35s ease}
+  body.ny .ny-decor{display:block}
+  .ny-decor svg{display:block; width:100%; height:64px}
+  .ny-wire{fill:none; stroke:#172B3C; stroke-width:5; stroke-linecap:round}
+  .ny-wire-b{fill:none; stroke:#3F6B52; stroke-width:2; stroke-linecap:round}
+  .ny-wire-h{fill:none; stroke:#6E9A76; stroke-width:1; stroke-linecap:round}
+  .ny-bulb{animation:nyTwinkle 2.6s linear infinite}
+  @keyframes nyTwinkle{0%, 60%{opacity:1} 60.01%, 100%{opacity:.42}}
+  .ny-spark{animation:nySpark 3.2s ease-in-out infinite}
+  @keyframes nySpark{0%, 100%{opacity:.55} 50%{opacity:1}}
+  .ny-flake{display:none}
+  body.ny .ny-flake{display:inline; color:var(--accent-2)}
+  .ny-snow{display:none; position:fixed; inset:0; z-index:18; overflow:hidden; pointer-events:none}
+  body.ny .ny-snow{display:block}
+  .ny-snow i{position:absolute; top:-8vh; font-style:normal; color:#CBEAFF; line-height:1;
+    animation:nyFall linear infinite; will-change:transform}
+  @keyframes nyFall{0%{transform:translate3d(0, 0, 0) rotate(0deg)} 100%{transform:translate3d(var(--dx, 14px), 118vh, 0) rotate(300deg)}}
+  .brand svg{transform-origin:center}
+  .brand.ee-spin svg{animation:eeSpin .9s cubic-bezier(.2,.7,.2,1)}
+  @keyframes eeSpin{to{transform:rotate(360deg)}}
+  body.ee-konami .mock{box-shadow:0 0 0 2px var(--warn), 0 0 60px -12px var(--warn)}
+  body.ee-konami .bars b, body.ee-konami .bars b.f, body.ee-konami .bars.mid b, body.ee-konami .bars.mid b.f{background:var(--warn)}
+  .mock.ee-unlocked .lock-ico{color:var(--ok); transform:rotate(-18deg) scale(1.25); transition:transform .35s ease, color .35s ease}
+  @media (prefers-reduced-motion: reduce){
+    .ny-bulb, .ny-spark, .ny-snow i{animation:none !important}
+    .ny-snow{display:none !important}
+  }
 </style>
 </head>
 <body>
+
+<div class="ny-snow" id="nySnow" aria-hidden="true"></div>
 
 <header class="nav">
   <div class="wrap nav-in">
     <a class="brand" href="#top" aria-label="MultiPass — наверх">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="var(--accent)"/><path d="M32 14a10 10 0 0 0-10 10v6h-2a4 4 0 0 0-4 4v12a4 4 0 0 0 4 4h24a4 4 0 0 0 4-4V34a4 4 0 0 0-4-4h-2v-6a10 10 0 0 0-10-10zm-6 16v-6a6 6 0 0 1 12 0v6z" fill="#0B0B10"/></svg>
-      MultiPass <small>by Critica</small>
+      MultiPass <span class="ny-flake" id="nyFlake" aria-hidden="true">❄</span> <small>by Critica</small>
     </a>
     <nav class="nav-links" aria-label="Разделы страницы">
       <a href="#features" data-i18n="nav.features">Возможности</a>
@@ -315,6 +352,8 @@
     <a class="btn btn-ghost btn-sm" href="https://github.com/MRNerray/MultiPass" target="_blank" rel="noopener">GitHub</a>
   </div>
 </header>
+
+<div class="ny-decor" id="nyDecor" aria-hidden="true"></div>
 
 <main id="top">
 
@@ -632,6 +671,9 @@ multipass.exe
     </nav>
   </div>
 </footer>
+
+<div class="toast" id="eeToast" role="status" aria-live="polite"></div>
+<span id="eeState" hidden>ny:off</span>
 
 <script>
 (function () {
@@ -1502,6 +1544,293 @@ multipass.exe
     }
   })();
 
+
+  /* ---------- easter eggs ---------- */
+  var EE_TEXT = {
+    ru: { nyon: "Новогодний режим включён ❄", nyoff: "Новогодний режим выключен",
+      konami: "Конами-код принят: надёжность — Легенда",
+      mp: "241 язык, 7 тем и ни одного облака",
+      lock: "Шутка: мастер-пароль всё ещё нужен" },
+    en: { nyon: "New Year mode on ❄", nyoff: "New Year mode off",
+      konami: "Konami code accepted: strength — Legend",
+      mp: "241 languages, 7 themes and not a single cloud",
+      lock: "Just kidding: the master password is still required" },
+    de: { nyon: "Neujahrsmodus an ❄", nyoff: "Neujahrsmodus aus",
+      konami: "Konami-Code akzeptiert: Stärke — Legende",
+      mp: "241 Sprachen, 7 Designs und keine einzige Cloud",
+      lock: "Nur ein Scherz: das Master-Passwort wird weiterhin benötigt" },
+    fr: { nyon: "Mode Nouvel An activé ❄", nyoff: "Mode Nouvel An désactivé",
+      konami: "Code Konami accepté : robustesse — Légende",
+      mp: "241 langues, 7 thèmes et aucun nuage",
+      lock: "Je plaisante : le mot de passe maître reste requis" },
+    es: { nyon: "Modo Año Nuevo activado ❄", nyoff: "Modo Año Nuevo desactivado",
+      konami: "Código Konami aceptado: seguridad — Leyenda",
+      mp: "241 idiomas, 7 temas y ninguna nube",
+      lock: "Es broma: la contraseña maestra sigue siendo necesaria" },
+    pt: { nyon: "Modo Ano-Novo ativado ❄", nyoff: "Modo Ano-Novo desativado",
+      konami: "Código Konami aceito: segurança — Lenda",
+      mp: "241 idiomas, 7 temas e nenhuma nuvem",
+      lock: "Brincadeira: a senha mestra ainda é necessária" },
+    zh: { nyon: "新年模式已开启 ❄", nyoff: "新年模式已关闭",
+      konami: "Konami 秘籍已生效：强度 — 传说",
+      mp: "241 种语言、7 套主题，还有一朵云都没有",
+      lock: "开玩笑的：仍然需要主密码" },
+    ja: { nyon: "ニューイヤーモードをオンにしました ❄", nyoff: "ニューイヤーモードをオフにしました",
+      konami: "コナミコマンド承認：強度 — 伝説",
+      mp: "241 言語、7 テーマ、クラウドは一切なし",
+      lock: "冗談です：マスターパスワードはやはり必要です" }
+  };
+  (function () {
+    for (var lk in EE_TEXT) {
+      if (!I18N[lk]) continue;
+      for (var ek in EE_TEXT[lk]) I18N[lk]["ee." + ek] = EE_TEXT[lk][ek];
+    }
+  })();
+
+  var eeToast = document.getElementById("eeToast");
+  var eeToastTimer = null;
+  var eeState = document.getElementById("eeState");
+
+  function eeShowToast(msg) {
+    if (!eeToast) return;
+    eeToast.textContent = msg;
+    eeToast.classList.add("show");
+    if (eeToastTimer) clearTimeout(eeToastTimer);
+    eeToastTimer = setTimeout(function () { eeToast.classList.remove("show"); }, 2600);
+  }
+
+  function eeSetState(v) {
+    if (eeState) eeState.textContent = v;
+  }
+
+  var nyActive = false;
+  var nyResizeTimer = null;
+
+  function syncNYTitle() {
+    var d = I18N[currentLang] || {};
+    var base = d["meta.title"] || "";
+    if (!base) return;
+    if (nyActive) base = base.replace("MultiPass", "MultiPass ❄");
+    document.title = base;
+  }
+
+  function nySwagY(x, seg, swags) {
+    var si = Math.min(Math.max(Math.floor(x / seg), 0), swags - 1);
+    var tt = Math.max(0, Math.min(1, (x - si * seg) / seg));
+    return 8 + 20 * Math.sin(Math.PI * tt);
+  }
+
+  function buildNY() {
+    var dec = document.getElementById("nyDecor");
+    if (!dec) return;
+    var w = Math.max(dec.clientWidth || window.innerWidth || 1200, 320);
+    var h = 64;
+    var swags = Math.max(3, Math.round(w / 380));
+    var seg = w / swags;
+    var bulbColors = ["#FFD166", "#FF6B6B", "#4ADE80", "#7DD3FC", "#F0ABFC", "#FB923C"];
+    var ballColors = ["#E63946", "#F4C542", "#2EC4B6", "#7C5CE0", "#F97316", "#38BDF8"];
+    var p = [];
+    p.push('<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true" focusable="false">');
+    for (var s = 0; s < swags; s++) {
+      var x0 = s * seg, x1 = (s + 1) * seg, xm = (x0 + x1) / 2;
+      var dpath = "M" + x0.toFixed(1) + " 8 Q" + xm.toFixed(1) + " 48 " + x1.toFixed(1) + " 8";
+      p.push('<path class="ny-wire" d="' + dpath + '"/>');
+      p.push('<path class="ny-wire-b" d="' + dpath + '"/>');
+      p.push('<path class="ny-wire-h" d="' + dpath + '"/>');
+      var count = seg >= 260 ? 7 : 6;
+      for (var b = 0; b < count; b++) {
+        var t = (b + 0.5) / count;
+        var bx = x0 + seg * t;
+        var wy = 8 + 20 * Math.sin(Math.PI * t);
+        var capY = wy + 2;
+        var color = bulbColors[(s * 3 + b) % bulbColors.length];
+        var cy = capY + 8;
+        var phase = (s * 2 + b) % 5;
+        var delay = (-phase * 0.52).toFixed(2);
+        p.push('<g class="ny-bulb" style="animation-delay:' + delay + 's">');
+        p.push('<circle cx="' + bx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="9" fill="' + color + '" opacity="0.12"/>');
+        p.push('<circle cx="' + bx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="5.5" fill="' + color + '" opacity="0.32"/>');
+        p.push('<line x1="' + bx.toFixed(1) + '" y1="' + wy.toFixed(1) + '" x2="' + bx.toFixed(1) + '" y2="' + (capY + 1).toFixed(1) + '" stroke="#6E9A76" stroke-width="1"/>');
+        p.push('<rect x="' + (bx - 2.5).toFixed(1) + '" y="' + capY.toFixed(1) + '" width="5" height="3" fill="#9A8350"/>');
+        p.push('<circle cx="' + bx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.4" fill="' + color + '" stroke="rgba(255,255,255,.55)" stroke-width="1"/>');
+        p.push('</g>');
+      }
+    }
+    var fracs = [0.07, 0.23, 0.41, 0.61, 0.78, 0.93];
+    for (var bi = 0; bi < fracs.length; bi++) {
+      var x = w * fracs[bi];
+      var wy2 = nySwagY(x, seg, swags);
+      var drop = 8 + (bi % 3) * 3;
+      var r = 7.5 + (bi % 2);
+      var cy2 = Math.min(wy2 + drop + r, h - r - 2);
+      var col = ballColors[bi % ballColors.length];
+      p.push('<g class="ny-ball">');
+      p.push('<line x1="' + x.toFixed(1) + '" y1="' + wy2.toFixed(1) + '" x2="' + x.toFixed(1) + '" y2="' + (cy2 - r - 5).toFixed(1) + '" stroke="#D8C690" stroke-width="1"/>');
+      p.push('<rect x="' + (x - 3).toFixed(1) + '" y="' + (cy2 - r - 5).toFixed(1) + '" width="6" height="4" rx="1" fill="#D4AF37" stroke="#8A6D1F" stroke-width="0.6"/>');
+      p.push('<ellipse cx="' + x.toFixed(1) + '" cy="' + (cy2 - r - 5).toFixed(1) + '" rx="1.6" ry="2.2" fill="none" stroke="#D4AF37" stroke-width="1"/>');
+      p.push('<circle cx="' + x.toFixed(1) + '" cy="' + cy2.toFixed(1) + '" r="' + r + '" fill="' + col + '" stroke="rgba(0,0,0,.3)" stroke-width="1.4"/>');
+      p.push('<ellipse cx="' + (x - r * 0.3).toFixed(1) + '" cy="' + (cy2 - r * 0.38).toFixed(1) + '" rx="' + (r * 0.3).toFixed(1) + '" ry="' + (r * 0.26).toFixed(1) + '" fill="#FFFFFF" opacity="0.65"/>');
+      p.push('<text x="' + (x + r * 0.1).toFixed(1) + '" y="' + (cy2 + r * 0.45).toFixed(1) + '" font-size="7" fill="#FFFFFF" opacity="0.8" text-anchor="middle">✦</text>');
+      p.push('</g>');
+    }
+    var sparkles = [["❄", 0.02, 0.30, "#BFE9FF", 9], ["✦", 0.14, 0.74, "#FFE08A", 7], ["❄", 0.31, 0.26, "#BFE9FF", 9],
+                    ["✦", 0.49, 0.78, "#FFE08A", 7], ["❄", 0.67, 0.27, "#BFE9FF", 9], ["✦", 0.83, 0.74, "#FFE08A", 7],
+                    ["❄", 0.97, 0.30, "#BFE9FF", 9]];
+    for (var si2 = 0; si2 < sparkles.length; si2++) {
+      var sp = sparkles[si2];
+      p.push('<text class="ny-spark" x="' + (w * sp[1]).toFixed(1) + '" y="' + (h * sp[2]).toFixed(1) + '" font-size="' + sp[4] + '" fill="' + sp[3] + '" text-anchor="middle" style="animation-delay:' + (-si2 * 0.35).toFixed(2) + 's">' + sp[0] + '</text>');
+    }
+    p.push('</svg>');
+    dec.innerHTML = p.join("");
+  }
+
+  function buildSnow() {
+    var snow = document.getElementById("nySnow");
+    if (!snow || snow.childNodes.length) return;
+    var p = [];
+    for (var i = 0; i < 24; i++) {
+      var left = 3 + (i * 37 + 11) % 94;
+      var dur = 9 + (i % 7) * 1.7;
+      var delay = -((i * 1.9) % dur);
+      var size = 10 + (i % 5) * 3;
+      var dx = (i % 2 ? 1 : -1) * (10 + (i % 5) * 8);
+      var op = 0.3 + (i % 4) * 0.14;
+      var ch = i % 3 === 1 ? "✦" : "❄";
+      p.push('<i style="left:' + left + '%;font-size:' + size + 'px;opacity:' + op.toFixed(2) + ';--dx:' + dx + 'px;animation-duration:' + dur.toFixed(1) + 's;animation-delay:' + delay.toFixed(1) + 's">' + ch + '</i>');
+    }
+    snow.innerHTML = p.join("");
+  }
+
+  function setNY(on) {
+    on = !!on;
+    if (nyActive === on) return;
+    nyActive = on;
+    var dec = document.getElementById("nyDecor");
+    if (on) {
+      applyTheme("midnight");
+      document.body.classList.add("ny");
+      document.documentElement.setAttribute("data-ny", "on");
+      buildSnow();
+      buildNY();
+      syncNYTitle();
+      eeSetState("ny:on");
+      eeShowToast(t("ee.nyon"));
+    } else {
+      document.body.classList.remove("ny");
+      document.documentElement.setAttribute("data-ny", "off");
+      if (dec) dec.innerHTML = "";
+      syncNYTitle();
+      eeSetState("ny:off");
+      eeShowToast(t("ee.nyoff"));
+    }
+  }
+
+  window.addEventListener("resize", function () {
+    if (!nyActive) return;
+    if (nyResizeTimer) clearTimeout(nyResizeTimer);
+    nyResizeTimer = setTimeout(buildNY, 150);
+  });
+
+  function eeIsTyping(e) {
+    var tgt = e.target;
+    if (!tgt || !tgt.tagName) return false;
+    var tag = tgt.tagName.toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (tgt.isContentEditable) return true;
+    return false;
+  }
+
+  function eeKonami() {
+    eeShowToast(t("ee.konami"));
+    document.body.classList.add("ee-konami");
+    setTimeout(function () { document.body.classList.remove("ee-konami"); }, 4200);
+  }
+
+  function eeMultipass() {
+    eeShowToast(t("ee.mp"));
+    var brand = document.querySelector(".brand");
+    if (brand) {
+      brand.classList.remove("ee-spin");
+      void brand.offsetWidth;
+      brand.classList.add("ee-spin");
+      setTimeout(function () { brand.classList.remove("ee-spin"); }, 1100);
+    }
+  }
+
+  var konamiSeq = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+  var konamiPos = 0;
+  var mpBuf = "";
+
+  document.addEventListener("keydown", function (e) {
+    if (eeIsTyping(e)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var key = e.key || "";
+    var got = key.length === 1 ? key.toLowerCase() : key;
+    if (got === konamiSeq[konamiPos]) {
+      konamiPos += 1;
+      if (konamiPos === konamiSeq.length) {
+        konamiPos = 0;
+        eeKonami();
+      }
+    } else {
+      konamiPos = got === konamiSeq[0] ? 1 : 0;
+    }
+    if (key.length === 1 && /[a-zA-Zа-яА-ЯёЁ]/.test(key)) {
+      mpBuf = (mpBuf + key.toLowerCase()).slice(-24);
+      if (mpBuf.slice(-9) === "multipass") {
+        mpBuf = "";
+        eeMultipass();
+      }
+    }
+  });
+
+  var lockClicks = 0;
+  var lockLast = 0;
+  var mockFoot = document.querySelector(".mock-foot");
+  if (mockFoot) {
+    mockFoot.addEventListener("click", function () {
+      var now = Date.now();
+      if (now - lockLast <= 1600) lockClicks += 1; else lockClicks = 1;
+      lockLast = now;
+      if (lockClicks >= 3) {
+        lockClicks = 0;
+        eeShowToast(t("ee.lock"));
+        var mock = document.querySelector(".mock");
+        if (mock) {
+          mock.classList.add("ee-unlocked");
+          setTimeout(function () { mock.classList.remove("ee-unlocked"); }, 1500);
+        }
+      }
+    });
+  }
+
+  var midnightClicks = 0;
+  var midnightLast = 0;
+  for (var eeTb = 0; eeTb < themeBtns.length; eeTb++) {
+    themeBtns[eeTb].addEventListener("click", function () {
+      var name = this.getAttribute("data-theme-btn");
+      if (name === "midnight") {
+        var now = Date.now();
+        if (now - midnightLast <= 2500) midnightClicks += 1; else midnightClicks = 1;
+        midnightLast = now;
+        if (midnightClicks >= 5) {
+          midnightClicks = 0;
+          setNY(!nyActive);
+        }
+      } else {
+        midnightClicks = 0;
+        if (nyActive) setNY(false);
+      }
+    });
+  }
+
+  try {
+    if (window.console && console.log) {
+      console.log("%cMultiPass ❄", "color:#A78BFA;font-weight:700;font-size:14px");
+      console.log("Ищете пасхалки? ↑ ↑ ↓ ↓ ← → ← → B A · набрать «multipass» · 3 клика по строке хранилища · 5 кликов по чипу Midnight.\nLooking for easter eggs? ↑ ↑ ↓ ↓ ← → ← → B A · type “multipass” · click the vault line 3 times · click Midnight 5 times.");
+    }
+  } catch (e) {}
+
   var LANG_NAMES = { ru: "Русский", en: "English", de: "Deutsch", fr: "Français", es: "Español", pt: "Português", zh: "中文", ja: "日本語" };
   var currentLang = "ru";
 
@@ -1519,6 +1848,7 @@ multipass.exe
     var root = document.documentElement;
     root.setAttribute("lang", code);
     if (d["meta.title"]) document.title = d["meta.title"];
+    syncNYTitle();
     var md = document.querySelector('meta[name="description"]');
     if (md && d["meta.desc"]) md.setAttribute("content", d["meta.desc"]);
     var nodes = document.querySelectorAll("[data-i18n]");
