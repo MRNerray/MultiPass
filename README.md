@@ -12,6 +12,20 @@
 
 ---
 
+## What's new in 1.2.2
+
+- **Cryptography — AES-256-GCM** — the custom crypto scheme is replaced by AES-256-GCM from the `cryptography` library; the key is derived with scrypt (`N=2^17, r=8, p=1`, maxmem 256 MB; vault unlock ≈ 0.36 s). New `MPV4` / `MPX4` / `MPJ3` formats: KDF parameters are written into the header and authenticated as associated data; older v3/v2 formats are still read and migrate automatically on load. `crypto._open` now distinguishes a wrong password, corruption and an unknown format; damaged files are logged to `data/crypto_errors.log`
+- **Master password — at least 10 characters and zxcvbn ≥ 3** — on create, change, reset and export, in both GUI and CLI
+- **Passphrases from the EFF Large Wordlist (7772 words)** — 6 words by default (3–10), entropy is calculated and shown in the interface; generator profiles are fixed to 3–10 words with 6 by default too
+- **`multipass-cli` is wired to `login_guard`** — attempt limit, delay and attempt logging work in the CLI as well, including master password changes
+- **`data/security.json` is encrypted** — AES-256-GCM with a key from MachineGuid / machine-id, writes under RLock, login attempts are stored inside the encrypted state; deleting or corrupting the file while a vault exists is treated as a bypass attempt and locks login for 30 seconds; the old plain JSON migrates automatically
+- **Personal data moved into encrypted metadata of `data/multipass.dat`** — user name, sync mode, path and login, auto-sync, generator profiles, auto-lock, clipboard, hotkeys, autostart, reminders. `data/settings.json` now holds only language, theme and New Year mode, and `data/name.txt` is no longer created; existing `name.txt` and plain fields from `settings.json` are moved into the vault and removed. Locking clears the name, sync settings and profiles from memory
+- **WebDAV — password in the system keychain** (Windows Credential Manager / Linux Secret Service), HTTPS only with certificate verification; sync conflicts keep the losing version in `multipass.conflict-*.dat` / `multipass-webdav-*-conflict-*.dat`; ETag/If-Match, If-Unmodified-Since and If-None-Match are used; sync statuses and WebDAV errors are localized
+- **Clipboard and auto-type hardening** — copying a password sets `ExcludeClipboardContentFromMonitorProcessing` and `CanIncludeInClipboardHistory = 0` (Win+V and cloud clipboard do not keep it), the default clear timeout is 15 s; auto-type is allowed only in browser windows; the lock monitor reacts to PC suspend/resume and uses `GetLastInputInfo`; CSP added to `web/index.html`; XML import via `defusedxml` with a 50 MB limit; the HIBP breach check runs on a button with confirmation
+- **POSIX permissions** — 600 for vault, backup, journal, `settings.json`, `security.json`, exports and conflict files, 700 for `data/` and `backups/`; `.gitignore`; `SHA256SUMS.txt`; README and site fixed — removed the wrong claims that the app never touches the network
+- **Localization** — `src/extra_i18n_data.py` (303 extra keys × 256 languages), 249 languages fully translated, 7 rare ones (jam, la, mni, ndc, tk, yo, mni-Mtei) fall back to English; sync statuses and errors, import errors, note templates, size units, HTML audit report and Emergency Kit, file dialogs are localized
+- **Version 1.2.2** — `multipass.exe`, `multipass-cli.exe`, `Uninstall.exe` and `MultiPass-Setup.exe` rebuilt
+
 ## What's new in 1.2.1
 
 - **15 more languages — 256 in total** — `zh-HK`, `fil`, `es-419`, `pt-BR`, `fr-CA`, `de-AT`, `nl-BE`, `ar-SA`, `bn-IN`, `pa-Arab`, `ms-Arab`, `bs-Cyrl`, `mni-Mtei`, `nb`, `sh`; translations in `src/i18n.py` and `installer/i18n.py`
@@ -62,14 +76,14 @@
 
 ## Features
 
-- **Encrypted vault** — one file protected by a master password; entries are encrypted with an HMAC-SHA256 keystream, keys are derived with scrypt (`N=2^15, r=8, p=1`, 64-byte output), and integrity is checked with HMAC-SHA256 (encrypt-then-MAC)
+- **Encrypted vault** — one file protected by a master password: AES-256-GCM (`cryptography`), key derived with scrypt (`N=2^17, r=8, p=1`, maxmem 256 MB), KDF parameters stored in the header and authenticated as associated data (`MPV4`); older v3/v2 formats are read and migrate automatically
 - **Safe writes** — every save creates a backup (`backups/multipass.bak`) and replaces the vault atomically
-- **Password generator** — presets Strong, Easy, PIN and Passphrase plus a custom mode: length 4–64, lowercase / uppercase / digits / symbols and «exclude similar characters»; never equals the master password
+- **Password generator** — presets Strong, Easy, PIN and Passphrase (EFF Large Wordlist, 7772 words, 6 words by default, 3–10) plus a custom mode: length 4–64, lowercase / uppercase / digits / symbols and «exclude similar characters»; never equals the master password
 - **Strength assessment** — zxcvbn-based score with four levels (Low → Legend)
 - **TOTP (2FA) codes** — a base32 secret or an `otpauth://` link per entry; the current code with a countdown and one-click copy
 - **Password audit** — weak, reused, old (older than 180 days) and short passwords with an overall score
 - **Rich entries** — category, tags, notes, attachments (up to 10 MB per file, 25 MB per entry) and password history (up to 20 versions, restorable)
-- **Encrypted export/import** — vault entries are exported to a password-protected `MPX2` file and imported back
+- **Encrypted export/import** — vault entries are exported to a password-protected `MPX4` file and imported back
 - **Legacy migration** — the old plain-text vault (`data/multipass.txt`) is read and converted to the encrypted format on first save
 - **Liquid Glass web interface** — pywebview + HTML/CSS/JS: animated aurora background, noise, glass panels and modal windows, gradient highlights and a frameless title bar
 - **Two interfaces** — the pywebview web GUI and a console CLI sharing the same vault; the previous Tk GUI is kept as `src\multipass_tk.py`
@@ -84,7 +98,9 @@
 
 ## Tech stack
 
-- Python 3 (standard library: `hashlib`, `hmac`, `secrets`, `json`, `ctypes`)
+- Python 3 (standard library: `hashlib`, `hmac`, `secrets`, `json`, `ctypes`) and [cryptography](https://cryptography.io/) — AES-256-GCM and scrypt for the vault, exports and journal
+- [defusedxml](https://github.com/tiran/defusedxml) — safe XML parsing for import
+- EFF Large Wordlist (`src/wordlist.py`) — 7772 words for passphrases
 - [pywebview](https://pywebview.flowrl.com/) — native window and Python↔JS bridge for the web interface
 - HTML / CSS / JavaScript — the Liquid Glass interface (`web/index.html`, `web/style.css`, `web/app.js`): `backdrop-filter: blur`, animated aurora background, noise, glass panels and modal windows
 - Win32 API via `ctypes` (no external dependencies) — tray icon, global hotkeys, auto-type, clipboard auto-clear
@@ -209,7 +225,7 @@ Chat-9/
 │   ├── web_ui.py          pywebview window and Python backend API
 │   ├── multipass_tk.py    previous Tk interface (kept)
 │   ├── multipass_cli.py   CLI entry point
-│   ├── crypto.py          scrypt KDF, HMAC-SHA256 keystream, MAC
+│   ├── crypto.py          scrypt (N=2^17), AES-256-GCM, MPV4/MPX4/MPJ3 formats
 │   ├── vault_core.py      encrypted vault, backups, export/import, attachments, history
 │   ├── passwords.py       generator presets and strength levels
 │   ├── totp_tool.py       TOTP (2FA) codes
@@ -217,16 +233,19 @@ Chat-9/
 │   ├── sync_tool.py       vault file sync (shared folder, WebDAV)
 │   ├── importers.py       KeePass / Bitwarden / 1Password and CSV import
 │   ├── journal_tool.py    action journal
-│   ├── login_guard.py     login attempt limit and delay
+│   ├── login_guard.py     login attempt limit, delay and encrypted security.json
+│   ├── secret_store.py    WebDAV password in Windows Credential Manager / Linux Secret Service
+│   ├── wordlist.py        EFF Large Wordlist (7772 words) for passphrases
 │   ├── autostart.py       Windows autostart
 │   ├── clipboard_tool.py  clipboard auto-clear
 │   ├── desktop_integration.py  system tray, global hotkeys, auto-type (Windows)
 │   ├── extra_i18n.py      additional UI strings for the 1.2 features
+│   ├── extra_i18n_data.py 303 extra keys × 256 languages
 │   ├── services.py        100 built-in services
 │   ├── i18n.py            256 languages, UI strings
 │   ├── theme.py           7 color themes (+ the Linux theme)
 │   ├── ui_*.py            Tk interface screens (auth, main, dialogs, base widgets)
-│   ├── settings.py        language, theme, New Year mode and behaviour settings
+│   ├── settings.py        language, theme and New Year mode (other settings live in encrypted vault metadata)
 │   └── paths.py           data locations
 ├── web/                   Liquid Glass interface (index.html, style.css, app.js, icon.png)
 ├── installer/             custom setup/uninstall UI
@@ -245,10 +264,12 @@ The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with it
 
 | Path | Contents |
 | --- | --- |
-| `data/multipass.dat` | Encrypted vault (MPV2 format) |
+| `data/multipass.dat` | Encrypted vault (MPV4 format): entries and metadata — user name, sync settings, generator profiles, auto-lock, clipboard, hotkeys, autostart, reminders |
 | `backups/multipass.bak` | Previous vault version |
-| `data/settings.json` | Language, theme, New Year mode and behaviour settings (auto-lock, clipboard, tray, hotkeys) |
-| `data/name.txt` | User name |
+| `data/settings.json` | Language, theme and New Year mode only |
+| `data/security.json` | Encrypted login-protection state (attempts, lockouts) |
+| `data/crypto_errors.log` | Log of corrupted encryption files |
+| `data/name.txt` | No longer created: the old file is moved into the vault and removed on first sign-in |
 | `data/multipass.txt` | Legacy plain-text vault (migrated and removed on first encrypted save) |
 
 **Linux** — XDG paths: `~/.local/share/Critica/MultiPass/data` and `~/.local/share/Critica/MultiPass/backups` (override with `MULTIPASS_HOME`). The file formats are the same as on Windows.
@@ -257,9 +278,13 @@ The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with it
 
 ## Security notes
 
-- The vault file contains a 64-byte header (salt, nonce, MAC) followed by the ciphertext; both are authenticated, so a wrong password or a tampered file is rejected.
+- The vault file (MPV4) has a header with KDF parameters (salt, nonce) and the AES-256-GCM ciphertext; the header is authenticated as associated data, so a wrong password, corruption or an unknown format is rejected, and damaged files are logged to `data/crypto_errors.log`.
+- The key is derived with scrypt (`N=2^17, r=8, p=1`, maxmem 256 MB); the master password must be at least 10 characters with a zxcvbn score ≥ 3 (GUI and CLI).
+- `data/security.json` is encrypted with a key derived from MachineGuid / machine-id; login attempts are stored inside, and deleting or corrupting the file while a vault exists locks login for 30 seconds.
+- The WebDAV password lives in Windows Credential Manager / Linux Secret Service; WebDAV works over HTTPS only with certificate verification; sync conflicts keep the losing version in `multipass.conflict-*`; ETag/If-Match, If-Unmodified-Since and If-None-Match are used.
+- Auto-type is allowed only in browser windows; copying a password marks the clipboard to be excluded from history and monitoring; on POSIX data files get mode 600 and directories 700; CSP is added to `web/index.html`; XML import uses `defusedxml` with a 50 MB limit.
 - On Windows the vault, backups and export files are marked hidden.
-- This is a local, offline tool: it does not sync, does not phone home and does not store any data outside the project folder.
+- The vault is stored locally; no accounts or telemetry. Network is used only for optional encrypted sync (folder/WebDAV) and the explicit Have I Been Pwned check, which sends only the first 5 characters of a SHA-1 hash.
 
 ## License
 

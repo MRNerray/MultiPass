@@ -1,7 +1,10 @@
+import math
 import secrets
 import string
 
 from zxcvbn import zxcvbn
+
+from wordlist import WORDS
 
 LEVEL_BARS = {"Низкий": 1, "Средний": 2, "Высокий": 3, "Легенда": 4}
 _LEVEL_KEYS = ["low", "low", "medium", "high", "legend"]
@@ -13,16 +16,25 @@ DIGITS = "23456789"
 SYMBOLS = "!@#$%&*?-+="
 SIMILAR = set("Il1O0o")
 
-WORDS = [
-    "яблоко", "берег", "ветер", "город", "дождь", "звезда", "камень", "книга",
-    "лампа", "лес", "море", "мост", "небо", "облако", "огонь", "озеро",
-    "поле", "поезд", "река", "роза", "свет", "снег", "сокол", "сосна",
-    "тигр", "туман", "утро", "хлеб", "холм", "цветок", "чай", "часы",
-    "шар", "шум", "якорь", "янтарь", "весна", "гора", "гроза", "друг",
-    "дом", "день", "звук", "зима", "кот", "ключ", "лист", "луна",
-    "мед", "мяч", "ночь", "парк", "пень", "путь", "роса", "рыба",
-    "сад", "сова", "соль", "сон", "стол", "стул", "тепло", "трава",
-]
+MIN_MASTER_LENGTH = 10
+MIN_MASTER_SCORE = 3
+DEFAULT_PASSPHRASE_WORDS = 6
+
+
+def master_password_problem(password):
+    """Возвращает '' если мастер-пароль подходит, иначе 'short' или 'weak'."""
+    if not password or len(password) < MIN_MASTER_LENGTH:
+        return "short"
+    if zxcvbn(password)["score"] < MIN_MASTER_SCORE:
+        return "weak"
+    return ""
+
+
+def passphrase_entropy(words_count, digits_tail=False):
+    bits = int(words_count) * math.log2(max(2, len(WORDS)))
+    if digits_tail:
+        bits += math.log2(100)
+    return round(bits, 1)
 
 
 def strength_key(password):
@@ -67,7 +79,7 @@ def generate_by_options(options=None, master=None):
         value = "".join(rng.choice("0123456789") for _ in range(length))
         return _clean(value) or generate_by_options({"preset": "pin", "length": length}, master)
     if preset == "passphrase":
-        count = max(3, min(8, int(opts.get("words") or 4)))
+        count = max(3, min(10, int(opts.get("words") or DEFAULT_PASSPHRASE_WORDS)))
         sep = str(opts.get("separator") or "-")[:4]
         capitalize = bool(opts.get("capitalize", False))
         words = []
@@ -79,7 +91,7 @@ def generate_by_options(options=None, master=None):
         value = sep.join(words)
         if opts.get("digits_tail"):
             value += str(rng.randint(0, 99))
-        return _clean(value) or generate_by_options({"preset": "passphrase", "words": count, "separator": sep, "capitalize": capitalize}, master)
+        return _clean(value) or generate_by_options({"preset": "passphrase", "words": count, "separator": sep, "capitalize": capitalize, "digits_tail": bool(opts.get("digits_tail"))}, master)
 
     if preset == "strong":
         length, flags = 16, (True, True, True, True, False)

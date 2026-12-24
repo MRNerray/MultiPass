@@ -2,15 +2,21 @@ import base64
 import json
 import os
 import time
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
 import zipfile
 
 import csv_import
 import vault_core
 
 
+MAX_IMPORT_BYTES = 50 * 1024 * 1024
+
+
 class ImportErrorSafe(Exception):
-    pass
+    def __init__(self, key, **params):
+        self.key = key
+        self.params = params
+        super().__init__(key)
 
 
 def _folder_name(data, folder_id):
@@ -142,10 +148,10 @@ def parse_1pux(path):
                     target = name
                     break
             if target is None:
-                raise ValueError("В архиве 1PUX нет export.data")
+                raise ImportErrorSafe("import_err_1pux_no_data")
             data = json.loads(zf.read(target).decode("utf-8", "ignore"))
     except zipfile.BadZipFile:
-        raise ValueError("Некорректный файл 1PUX")
+        raise ImportErrorSafe("import_err_1pux_bad")
     return _one_password_items_from_data(data)
 
 
@@ -162,8 +168,8 @@ def _kp_value(elem):
 def parse_keepass_xml(path):
     try:
         tree = ET.parse(path)
-    except ET.ParseError:
-        raise ValueError("Некорректный XML KeePass")
+    except Exception:
+        raise ImportErrorSafe("import_err_xml_bad")
     root = tree.getroot()
     entries = []
     now = time.time()
@@ -246,6 +252,11 @@ def parse_one_password_pif(path):
 
 def parse_file(path):
     path = str(path or "")
+    try:
+        if os.path.getsize(path) > MAX_IMPORT_BYTES:
+            raise ImportErrorSafe("import_err_too_big")
+    except OSError:
+        raise ImportErrorSafe("import_err_not_found")
     ext = os.path.splitext(path)[1].lower()
     if ext == ".csv":
         return csv_import.parse_csv(path)
@@ -258,7 +269,7 @@ def parse_file(path):
         if isinstance(data, dict):
             if "items" in data and ("folders" in data or "encrypted" in data):
                 if data.get("encrypted"):
-                    raise ValueError("Файл Bitwarden зашифрован — экспортируйте незашифрованный JSON")
+                    raise ImportErrorSafe("import_err_bitwarden_encrypted")
                 return parse_bitwarden_json(data)
             if "accounts" in data:
                 return _one_password_items_from_data(data)
@@ -266,11 +277,11 @@ def parse_file(path):
                 return _one_password_items_from_data({"accounts": [{"vaults": data["vaults"]}]})
         if isinstance(data, list):
             return parse_one_password_pif(path)
-        raise ValueError("Неизвестный формат JSON")
+        raise ImportErrorSafe("import_err_json_unknown")
     if ext == ".1pux":
         return parse_1pux(path)
     if ext == ".xml":
         return parse_keepass_xml(path)
     if ext == ".kdbx":
-        raise ValueError("KDBX: экспортируйте базу из KeePass в XML или CSV (File → Export) и импортируйте этот файл")
-    raise ValueError("Неподдерживаемый формат файла")
+        raise ImportErrorSafe("import_err_kdbx_hint")
+    raise ImportErrorSafe("import_err_unsupported")

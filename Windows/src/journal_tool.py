@@ -4,10 +4,10 @@ import threading
 import time
 
 from crypto import _open, _seal
-from paths import DATA
+from paths import DATA, restrict_permissions
 
 JOURNAL_FILE = os.path.join(DATA, "journal.dat")
-MAGIC = b"MPJ1"
+MAGIC = b"MPJ3"
 MAX_EVENTS = 1000
 _lock = threading.Lock()
 
@@ -25,7 +25,10 @@ def load(password):
         data = json.loads(raw.decode("utf-8"))
     except Exception:
         return []
-    return data if isinstance(data, list) else []
+    events = data if isinstance(data, list) else []
+    if not blob.startswith(MAGIC):
+        save(password, events)
+    return events
 
 
 def save(password, events):
@@ -36,7 +39,9 @@ def save(password, events):
         tmp = JOURNAL_FILE + ".tmp"
         with open(tmp, "wb") as f:
             f.write(blob)
+        restrict_permissions(tmp)
         os.replace(tmp, JOURNAL_FILE)
+        restrict_permissions(JOURNAL_FILE)
     except OSError:
         pass
 

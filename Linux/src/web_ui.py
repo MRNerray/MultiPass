@@ -20,6 +20,7 @@ import totp_tool
 import vault_core
 from desktop_integration import (
     DesktopIntegration,
+    autotype_target_allowed,
     parse_hotkey,
     run_session_lock_monitor,
     system_idle_seconds,
@@ -29,14 +30,16 @@ import csv_import
 import importers
 import journal_tool
 import login_guard
+import secret_store
 import sync_tool
 from extra_i18n import EXTRA_EN, EXTRA_RU
+from extra_i18n_data import EXTRA_I18N
 from i18n import DEFAULT_LANG, LANGS, STRINGS, Translator
-from passwords import generate_by_options, strength_bars, strength_key
-from paths import BACKUP_FILE, BACKUPS, ICON_PATH, RES_DIR, VAULT_FILE
-from profile import load_user_name, save_user_name
+from passwords import DEFAULT_PASSPHRASE_WORDS, MIN_MASTER_LENGTH, generate_by_options, master_password_problem, passphrase_entropy, strength_bars, strength_key
+from paths import BACKUP_FILE, BACKUPS, ICON_PATH, LEGACY_FILE, RES_DIR, VAULT_FILE
+from profile import load_user_name, remove_user_name
 from services import SERVICES
-from settings import DEFAULT_HOTKEYS, load_settings, save_settings
+from settings import DEFAULT_HOTKEYS, PRIVATE_KEYS, clean_private, load_legacy_private, load_settings, save_settings
 from vault_core import (
     CATEGORIES,
     ENTRY_TYPES,
@@ -77,31 +80,107 @@ class WebApi:
         self._reminders_notified = False
         self._load_state()
 
+    def _apply_behavior(self, raw):
+        cleaned = clean_private(raw if isinstance(raw, dict) else {})
+        self.auto_lock_minutes = cleaned["auto_lock_minutes"]
+        self.clipboard_seconds = cleaned["clipboard_seconds"]
+        self.close_to_tray = cleaned["close_to_tray"]
+        self.hotkeys_enabled = cleaned["hotkeys_enabled"]
+        self.hotkeys = dict(cleaned["hotkeys"])
+        self.autostart = cleaned["autostart"]
+        self.password_reminder_days = cleaned["password_reminder_days"]
+        self.sync_mode = cleaned["sync_mode"]
+        self.sync_path = cleaned["sync_path"]
+        self.sync_user = cleaned["sync_user"]
+        self.sync_auto = cleaned["sync_auto"]
+        self.gen_profiles = list(cleaned["gen_profiles"])
+
+    def _apply_meta(self, meta):
+        meta = meta if isinstance(meta, dict) else {}
+        self._apply_behavior(meta)
+        self.user_name = str(meta.get("name") or "").strip()[:200]
+
+    def _private_meta(self):
+        return {
+            "name": self.user_name,
+            "auto_lock_minutes": self.auto_lock_minutes,
+            "clipboard_seconds": self.clipboard_seconds,
+            "close_to_tray": self.close_to_tray,
+            "hotkeys_enabled": self.hotkeys_enabled,
+            "hotkeys": dict(self.hotkeys),
+            "autostart": self.autostart,
+            "password_reminder_days": self.password_reminder_days,
+            "sync_mode": self.sync_mode,
+            "sync_path": self.sync_path,
+            "sync_user": self.sync_user,
+            "sync_auto": self.sync_auto,
+            "gen_profiles": list(self.gen_profiles),
+        }
+
+    def _build_private_meta(self, meta=None):
+        combined = {}
+        if isinstance(self._legacy_private, dict):
+            combined.update(self._legacy_private)
+        if isinstance(meta, dict):
+            combined.update(meta)
+        cleaned = clean_private(combined)
+        name = ""
+        if isinstance(meta, dict):
+            name = str(meta.get("name") or "").strip()[:200]
+        if not name:
+            name = load_user_name()
+        if not name:
+            name = self.user_name or ""
+        cleaned["name"] = name[:200]
+        return cleaned
+
+    def _save_private_meta(self, password=None, meta=None):
+        pwd = password or self.master_password
+        if not pwd:
+            return False
+        try:
+            return bool(vault_core.save_meta(pwd, self._private_meta() if meta is None else meta))
+        except Exception:
+            return False
+
+    def _cleanup_legacy_private_files(self):
+        self._legacy_private = {}
+        self._private_migrated = True
+        remove_user_name()
+        try:
+            if os.path.isfile(LEGACY_FILE) and os.path.isfile(VAULT_FILE):
+                os.remove(LEGACY_FILE)
+        except OSError:
+            pass
+        self._save_settings()
+
+    def _reload_hotkeys(self):
+        if self.desktop is not None:
+            try:
+                self.desktop.reload_hotkeys()
+            except Exception:
+                pass
+
     def _load_state(self):
         settings = load_settings()
         self.lang = settings["lang"]
         self.theme = settings["theme"]
         self.new_year = bool(settings.get("new_year", False))
-        self.auto_lock_minutes = settings.get("auto_lock_minutes", 5)
-        self.clipboard_seconds = settings.get("clipboard_seconds", 20)
-        self.close_to_tray = bool(settings.get("close_to_tray", True))
-        self.hotkeys_enabled = bool(settings.get("hotkeys_enabled", True))
-        self.hotkeys = dict(DEFAULT_HOTKEYS)
-        if isinstance(settings.get("hotkeys"), dict):
-            self.hotkeys.update({k: str(v) for k, v in settings["hotkeys"].items() if k in DEFAULT_HOTKEYS and v})
-        self.autostart = bool(settings.get("autostart", False))
-        self.password_reminder_days = settings.get("password_reminder_days", 90)
-        self.sync_mode = settings.get("sync_mode", "off")
-        self.sync_path = settings.get("sync_path", "")
-        self.sync_user = settings.get("sync_user", "")
-        self.sync_password = settings.get("sync_password", "")
-        self.sync_auto = bool(settings.get("sync_auto", False))
-        self.gen_profiles = list(settings.get("gen_profiles") or [])
+        try:
+            self._legacy_private = load_legacy_private()
+        except Exception:
+            self._legacy_private = {}
+        self._private_migrated = False
+        self._apply_behavior({})
+        try:
+            self.sync_password = secret_store.get_password() or ""
+        except Exception:
+            self.sync_password = ""
         self._session_stop = None
         self.tr = Translator(self.lang)
-        self.user_name = load_user_name()
         self.encrypted = vault_core.vault_exists()
         self.legacy_master, self.legacy_entries = (None, []) if self.encrypted else load_legacy()
+        self.user_name = "" if self.encrypted else load_user_name()
 
     def _behavior(self):
         return {
@@ -115,7 +194,7 @@ class WebApi:
             "sync_mode": self.sync_mode,
             "sync_path": self.sync_path,
             "sync_user": self.sync_user,
-            "sync_password": self.sync_password,
+            "has_sync_password": bool(self.sync_password),
             "sync_auto": self.sync_auto,
             "gen_profiles": list(self.gen_profiles),
         }
@@ -123,6 +202,7 @@ class WebApi:
     def _strings(self, lang=None):
         code = lang or self.lang
         strings = dict(STRINGS.get(code, STRINGS[DEFAULT_LANG]))
+        strings.update(EXTRA_I18N.get(code, {}))
         for key, value in EXTRA_EN.items():
             strings.setdefault(key, value)
         if code == "ru":
@@ -130,8 +210,15 @@ class WebApi:
         return strings
 
     def _msg(self, msg_key, **kwargs):
-        table = EXTRA_RU if self.lang == "ru" else EXTRA_EN
-        text = table.get(msg_key) or EXTRA_EN.get(msg_key) or STRINGS[DEFAULT_LANG].get(msg_key, msg_key)
+        code = self.lang
+        text = EXTRA_I18N.get(code, {}).get(msg_key)
+        if text is None:
+            if code == "ru":
+                text = EXTRA_RU.get(msg_key)
+            if text is None:
+                text = EXTRA_EN.get(msg_key)
+            if text is None:
+                text = STRINGS.get(code, {}).get(msg_key) or STRINGS[DEFAULT_LANG].get(msg_key, msg_key)
         if kwargs:
             try:
                 return text.format(**kwargs)
@@ -140,7 +227,10 @@ class WebApi:
         return text
 
     def _save_settings(self):
-        save_settings({"lang": self.lang, "theme": self.theme, "new_year": self.new_year, **self._behavior()})
+        save_settings(
+            {"lang": self.lang, "theme": self.theme, "new_year": self.new_year},
+            extra_private=(None if self._private_migrated else self._legacy_private),
+        )
 
     def _palette_payload(self):
         return {"theme": self.theme, "new_year": self.new_year, "palette": theme.palette(self.theme), "base": theme.base_mode(self.theme)}
@@ -154,7 +244,7 @@ class WebApi:
         self._load_state()
         return {
             "title": brand.APP_TITLE,
-            "version": getattr(brand, "APP_VERSION", "1.2.1"),
+            "version": getattr(brand, "APP_VERSION", "1.2.2"),
             "lang": self.lang,
             "theme": self.theme,
             "new_year": self.new_year,
@@ -176,7 +266,7 @@ class WebApi:
 
     def set_language(self, code):
         if code not in LANGS:
-            return {"error": "Unknown language"}
+            return {"error": self._msg("err_unknown_lang")}
         self.lang = code
         self.tr = Translator(code)
         self._save_settings()
@@ -184,7 +274,7 @@ class WebApi:
 
     def set_theme(self, theme_id):
         if theme_id not in theme.THEME_ORDER:
-            return {"error": "Unknown theme"}
+            return {"error": self._msg("err_unknown_theme")}
         if self.new_year and theme_id != "midnight":
             self.new_year = False
         self.theme = theme_id
@@ -200,7 +290,15 @@ class WebApi:
 
     def update_settings(self, payload):
         if not isinstance(payload, dict):
-            return {"error": "Bad settings"}
+            return {"error": self._msg("err_bad_settings")}
+        private_payload = any(k in payload for k in PRIVATE_KEYS) or "sync_password" in payload
+        if private_payload and not self.master_password:
+            return {"error": self._msg("status_auto_locked")}
+
+        prospective_mode = payload.get("sync_mode", self.sync_mode)
+        prospective_path = str(payload.get("sync_path", self.sync_path) or "").strip()
+        if prospective_mode == "webdav" and prospective_path and not prospective_path.lower().startswith("https://"):
+            return {"error": self._msg("err_webdav_https")}
 
         def clamp(value, low, high, old):
             try:
@@ -244,20 +342,36 @@ class WebApi:
             self.sync_path = str(payload.get("sync_path") or "").strip()
         if "sync_user" in payload:
             self.sync_user = str(payload.get("sync_user") or "").strip()
+        secret_ok = True
         if "sync_password" in payload:
-            self.sync_password = str(payload.get("sync_password") or "")
+            new_secret = str(payload.get("sync_password") or "")
+            if new_secret:
+                self.sync_password = new_secret
+                try:
+                    secret_ok = bool(secret_store.set_password(new_secret))
+                except Exception:
+                    secret_ok = False
         if "sync_auto" in payload:
             self.sync_auto = bool(payload.get("sync_auto"))
+        changed_private = any(k in payload for k in PRIVATE_KEYS)
+        meta_ok = True
+        if changed_private:
+            meta_ok = self._save_private_meta()
         self._save_settings()
+        if not meta_ok:
+            return {"error": self._msg("err_meta_save")}
+        if not secret_ok:
+            return {"ok": True, "settings": self._behavior(), "status": self._msg("err_secure_store")}
         return {"ok": True, "settings": self._behavior(), "status": self._msg("status_settings_saved")}
 
     # --- auth -------------------------------------------------------------------
 
     def save_name(self, name):
-        name = (name or "").strip()
+        name = (name or "").strip()[:200]
         if not name:
             return {"error": self.tr("err_name_empty")}
-        save_user_name(name)
+        # Имя остаётся только в памяти до создания/открытия сейфа и попадёт
+        # в зашифрованные метаданные data/multipass.dat — без name.txt.
         self.user_name = name
         next_mode = "login" if (self.encrypted or self.legacy_master) else "create"
         return {"ok": True, "user_name": name, "next": next_mode}
@@ -297,10 +411,28 @@ class WebApi:
                 self.master_password = password
                 self.entries = data["entries"]
                 self.trash = data["trash"]
+                stored_meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+                meta = self._build_private_meta(stored_meta)
+                meta_saved = True
+                if meta != stored_meta:
+                    try:
+                        meta_saved = bool(vault_core.save_meta(password, meta))
+                    except Exception:
+                        meta_saved = False
+                if meta_saved:
+                    self._apply_meta(meta)
+                    self._cleanup_legacy_private_files()
+                else:
+                    fallback = dict(stored_meta)
+                    if not fallback.get("name"):
+                        fallback["name"] = load_user_name()
+                    self._apply_meta(fallback)
+                self._reload_hotkeys()
                 self._reminders_notified = False
                 journal_tool.add(password, "login_ok", self.user_name or "")
                 self._notify_reminders()
-                return {"ok": True, "next": "main", "entries": self.entries, "trash": self.trash, "status": ""}
+                return {"ok": True, "next": "main", "entries": self.entries, "trash": self.trash,
+                        "user_name": self.user_name, "settings": self._behavior(), "status": ""}
             if password != (self.legacy_master or ""):
                 return self._login_failed()
             login_guard.reset()
@@ -308,27 +440,36 @@ class WebApi:
             self.master_password = password
             self.entries = normalize_entries(self.legacy_entries)
             self.trash = []
-            if len(password) < 6:
+            meta = self._build_private_meta({})
+            if master_password_problem(password):
                 return {"ok": True, "next": "reset"}
             try:
-                save_entries(password, self.entries, self.trash, cleanup_legacy=True)
+                save_entries(password, self.entries, self.trash, cleanup_legacy=True, meta=meta)
             except OSError as exc:
                 return {"error": self.tr("err_encrypt_failed", err=exc)}
             self.encrypted = True
             self.legacy_master, self.legacy_entries = None, []
+            self._apply_meta(meta)
+            self._cleanup_legacy_private_files()
+            self._reload_hotkeys()
             journal_tool.add(password, "login_ok", self.user_name or "")
             self._notify_reminders()
-            return {"ok": True, "next": "main", "entries": self.entries, "trash": self.trash, "status": self.tr("status_encrypted_welcome")}
+            return {"ok": True, "next": "main", "entries": self.entries, "trash": self.trash,
+                    "user_name": self.user_name, "settings": self._behavior(), "status": self.tr("status_encrypted_welcome")}
         if mode in ("create", "reset"):
-            if len(password) < 6:
-                return {"error": self.tr("err_master_short")}
+            problem = master_password_problem(password)
+            if problem == "short":
+                return {"error": self._msg("err_master_min", n=MIN_MASTER_LENGTH)}
+            if problem == "weak":
+                return {"error": self._msg("err_master_weak")}
             if password != repeat:
                 return {"error": self.tr("err_repeat_mismatch")}
             entries = [] if mode == "create" else self.entries
             trash = [] if mode == "create" else self.trash
             status = self.tr("status_master_saved") if mode == "create" else self.tr("status_master_changed")
+            meta = self._build_private_meta({})
             try:
-                save_entries(password, entries, trash, cleanup_legacy=True)
+                save_entries(password, entries, trash, cleanup_legacy=True, meta=meta)
             except OSError as exc:
                 return {"error": self.tr("err_save_failed", err=exc)}
             self.master_password = password
@@ -336,9 +477,15 @@ class WebApi:
             self.trash = trash
             self.encrypted = True
             self.legacy_master, self.legacy_entries = None, []
+            self._apply_meta(meta)
+            self._cleanup_legacy_private_files()
+            self._reload_hotkeys()
+            login_guard.reset()
+            login_guard.record_attempt(True)
             journal_tool.add(password, "master_set" if mode == "create" else "master_changed", "")
-            return {"ok": True, "next": "main", "entries": entries, "trash": trash, "status": status}
-        return {"error": "Unknown mode"}
+            return {"ok": True, "next": "main", "entries": entries, "trash": trash,
+                    "user_name": self.user_name, "settings": self._behavior(), "status": status}
+        return {"error": self._msg("err_unknown_mode")}
 
     def lock(self):
         clipboard_tool.clear_if_owned()
@@ -346,6 +493,8 @@ class WebApi:
         self.entries = []
         self.trash = []
         self._reminders_notified = False
+        self._apply_behavior({})
+        self.user_name = ""
         return {"ok": True, "next": "login"}
 
     def system_idle_seconds(self):
@@ -380,14 +529,17 @@ class WebApi:
                 options["length"] = length
             elif preset == "passphrase":
                 try:
-                    options["words"] = max(3, min(8, int(options.get("words", 4))))
+                    options["words"] = max(3, min(10, int(options.get("words", DEFAULT_PASSPHRASE_WORDS))))
                 except (TypeError, ValueError):
-                    options["words"] = 4
+                    options["words"] = DEFAULT_PASSPHRASE_WORDS
                 options["separator"] = str(options.get("separator") or "-")[:4]
                 options["capitalize"] = bool(options.get("capitalize", False))
                 options["digits_tail"] = bool(options.get("digits_tail", False))
         password = generate_by_options(options, self.master_password)
-        return {"ok": True, "password": password, "strength": self.strength(password), "status": self.tr("status_generated", n=len(password))}
+        result = {"ok": True, "password": password, "strength": self.strength(password), "status": self.tr("status_generated", n=len(password))}
+        if isinstance(payload, dict) and options.get("preset") == "passphrase":
+            result["entropy_bits"] = passphrase_entropy(options.get("words", DEFAULT_PASSPHRASE_WORDS), bool(options.get("digits_tail")))
+        return result
 
     # --- entries ----------------------------------------------------------------
 
@@ -402,7 +554,7 @@ class WebApi:
             entry_type = "note" if raw_type == "note" else "password"
         if entry_type == "note":
             if not service:
-                service = self.tr("note_default_title") if self.tr("note_default_title") != "note_default_title" else "Заметка"
+                service = self._msg("note_default_title")
         elif not service:
             return {"error": self.tr("status_need_service")}
         if entry_type != "note":
@@ -493,7 +645,7 @@ class WebApi:
             except Exception:
                 pass
         if entry_type == "note":
-            status = self.tr("status_note_saved") if self.tr("status_note_saved") != "status_note_saved" else "Заметка сохранена."
+            status = self._msg("status_note_saved")
         else:
             status = self.tr("status_saved_strength", action=action, level=self._level_name(password))
         return {"ok": True, "entries": self.entries, "index": index, "is_new": False, "status": status}
@@ -621,7 +773,7 @@ class WebApi:
             prefix, suffix = digest[:5], digest[5:]
             if prefix not in cache:
                 try:
-                    req = urllib.request.Request("https://api.pwnedpasswords.com/range/" + prefix, headers={"User-Agent": "MultiPass/1.2.1"})
+                    req = urllib.request.Request("https://api.pwnedpasswords.com/range/" + prefix, headers={"User-Agent": "MultiPass/1.2.2"})
                     with urllib.request.urlopen(req, timeout=15) as resp:
                         text = resp.read().decode("ascii", "ignore")
                     counts = {}
@@ -663,7 +815,7 @@ class WebApi:
         if self._window is None:
             return None
         try:
-            result = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=("All files (*.*)",))
+            result = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=(self._msg("files_all"),))
         except Exception:
             return None
         path = _file_path(result)
@@ -685,7 +837,7 @@ class WebApi:
             return None
         safe_name = os.path.basename(str(name or "attachment.bin")) or "attachment.bin"
         try:
-            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=safe_name, file_types=("All files (*.*)",))
+            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=safe_name, file_types=(self._msg("files_all"),))
         except Exception:
             return None
         path = _file_path(result)
@@ -703,14 +855,17 @@ class WebApi:
     def change_master(self, current, new, repeat):
         if current != self.master_password:
             return {"error": self.tr("err_change_cur")}
-        if len(new) < 6:
-            return {"error": self.tr("err_change_short")}
+        problem = master_password_problem(new)
+        if problem == "short":
+            return {"error": self._msg("err_master_min", n=MIN_MASTER_LENGTH)}
+        if problem == "weak":
+            return {"error": self._msg("err_master_weak")}
         if new != repeat:
             return {"error": self.tr("err_change_mismatch")}
         if new == current:
             return {"error": self.tr("err_change_same")}
         try:
-            save_entries(new, self.entries, self.trash)
+            save_entries(new, self.entries, self.trash, meta=self._private_meta())
         except OSError as exc:
             return {"error": self.tr("err_save_failed", err=exc)}
         old_password = self.master_password
@@ -725,14 +880,17 @@ class WebApi:
         if self._window is None:
             return None
         try:
-            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename="multipass-export.mpvault", file_types=("MultiPass vault (*.mpvault)", "All files (*.*)"))
+            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename="multipass-export.mpvault", file_types=(self._msg("files_vault"), self._msg("files_all")))
         except Exception:
             return None
         return _file_path(result)
 
     def export_vault(self, path, password, repeat):
-        if len(password) < 6:
-            return {"error": self.tr("err_export_short")}
+        problem = master_password_problem(password)
+        if problem == "short":
+            return {"error": self._msg("err_master_min", n=MIN_MASTER_LENGTH)}
+        if problem == "weak":
+            return {"error": self._msg("err_master_weak")}
         if password != repeat:
             return {"error": self.tr("err_export_mismatch")}
         try:
@@ -746,7 +904,7 @@ class WebApi:
         if self._window is None:
             return None
         try:
-            result = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=("MultiPass vault (*.mpvault)", "All files (*.*)"))
+            result = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=(self._msg("files_vault"), self._msg("files_all")))
         except Exception:
             return None
         return _file_path(result)
@@ -759,7 +917,7 @@ class WebApi:
         if not added:
             msg = self.tr("status_import_none")
             if skipped:
-                msg += f" (дубликатов: {skipped})"
+                msg += self._msg("import_duplicates", skipped=skipped)
             return {"ok": True, "entries": self.entries, "status": msg}
         self.entries.extend(added)
         try:
@@ -775,7 +933,7 @@ class WebApi:
     def open_url(self, url):
         url = str(url or "").strip()
         if not url:
-            return {"error": "URL is empty"}
+            return {"error": self._msg("err_url_empty")}
         if not url.lower().startswith(("http://", "https://")):
             url = "https://" + url
         try:
@@ -790,15 +948,31 @@ class WebApi:
         try:
             result = self._window.create_file_dialog(
                 webview.FileDialog.OPEN,
-                file_types=("CSV files (*.csv)", "All files (*.*)"),
+                file_types=(self._msg("files_csv"), self._msg("files_all")),
             )
         except Exception:
             return None
         return _file_path(result)
 
+    def _localize_imported_entries(self, entries):
+        defaults = {
+            "Заметка": "import_default_note", "Note": "import_default_note",
+            "Банковская карта": "import_default_card", "Bank card": "import_default_card",
+            "Документ": "import_default_document", "Document": "import_default_document",
+            "Запись": "import_default_entry", "Entry": "import_default_entry",
+            "Без названия": "import_default_untitled", "Untitled": "import_default_untitled",
+        }
+        for entry in entries or []:
+            key = defaults.get(str(entry.get("service") or "").strip())
+            if key:
+                entry["service"] = self._msg(key)
+
     def import_csv(self, path):
         try:
             incoming = csv_import.parse_csv(path)
+            self._localize_imported_entries(incoming)
+        except importers.ImportErrorSafe as exc:
+            return {"error": self._msg(exc.key, **exc.params)}
         except Exception as exc:
             return {"error": str(exc)}
         added, skipped = vault_core.dedupe_entries(incoming, self.entries)
@@ -820,13 +994,13 @@ class WebApi:
             result = self._window.create_file_dialog(
                 webview.FileDialog.OPEN,
                 file_types=(
-                    "Password managers (*.csv;*.json;*.xml;*.1pux;*.kdbx)",
-                    "CSV (*.csv)",
-                    "Bitwarden / 1Password JSON (*.json)",
-                    "KeePass XML (*.xml)",
-                    "1Password 1PUX (*.1pux)",
-                    "KeePass KDBX (*.kdbx)",
-                    "All files (*.*)",
+                    self._msg("files_managers"),
+                    self._msg("files_csv"),
+                    self._msg("files_json"),
+                    self._msg("files_xml"),
+                    self._msg("files_1pux"),
+                    self._msg("files_kdbx"),
+                    self._msg("files_all"),
                 ),
             )
         except Exception:
@@ -836,6 +1010,9 @@ class WebApi:
     def import_manager(self, path):
         try:
             incoming = importers.parse_file(path)
+            self._localize_imported_entries(incoming)
+        except importers.ImportErrorSafe as exc:
+            return {"error": self._msg(exc.key, **exc.params)}
         except Exception as exc:
             return {"error": str(exc)}
         added, skipped = vault_core.dedupe_entries(incoming, self.entries)
@@ -853,11 +1030,13 @@ class WebApi:
     # --- generator profiles, report, emergency kit, backups ---------------------
 
     def save_gen_profile(self, name, options):
+        if not self.master_password:
+            return {"error": self._msg("status_auto_locked")}
         name = str(name or "").strip()[:40]
         if not name:
             return {"error": self._msg("gen_profile_name")}
         if not isinstance(options, dict):
-            return {"error": "Bad options"}
+            return {"error": self._msg("err_bad_options")}
 
         def clamp(value, low, high, fallback):
             try:
@@ -872,7 +1051,7 @@ class WebApi:
             "name": name,
             "preset": preset,
             "length": clamp(options.get("length"), 4, 64, 16),
-            "words": clamp(options.get("words"), 3, 8, 4),
+            "words": clamp(options.get("words"), 3, 10, 6),
             "separator": str(options.get("separator") or "-")[:4],
             "capitalize": bool(options.get("capitalize", False)),
             "upper": bool(options.get("upper", True)),
@@ -884,13 +1063,17 @@ class WebApi:
         self.gen_profiles = [p for p in self.gen_profiles if str(p.get("name", "")).lower() != name.lower()]
         self.gen_profiles.append(profile)
         self.gen_profiles = self.gen_profiles[-20:]
-        self._save_settings()
+        if not self._save_private_meta():
+            return {"error": self._msg("err_meta_save")}
         return {"ok": True, "gen_profiles": self.gen_profiles, "status": self._msg("status_profile_saved")}
 
     def delete_gen_profile(self, name):
+        if not self.master_password:
+            return {"error": self._msg("status_auto_locked")}
         name = str(name or "")
         self.gen_profiles = [p for p in self.gen_profiles if str(p.get("name", "")) != name]
-        self._save_settings()
+        if not self._save_private_meta():
+            return {"error": self._msg("err_meta_save")}
         return {"ok": True, "gen_profiles": self.gen_profiles, "status": self._msg("status_profile_deleted")}
 
     def _report_html(self):
@@ -914,7 +1097,7 @@ class WebApi:
         rem_rows = "".join("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (esc(r.get("service")), esc(r.get("login")), esc(r.get("days"))) for r in reminders)
         stamp = time.strftime("%d.%m.%Y %H:%M")
         return f"""<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>{esc(self._msg('report_title'))}</title>
+<html lang="{esc(self.lang)}"><head><meta charset="utf-8"><title>{esc(self._msg('report_title'))}</title>
 <style>
 body{{font-family:Segoe UI,Arial,sans-serif;margin:32px;color:#111}}
 h1{{font-size:22px}} h2{{font-size:16px;margin-top:24px}}
@@ -924,7 +1107,7 @@ th{{background:#eee}} .muted{{color:#555;font-size:12px}}
 @media print{{body{{margin:12mm}}}}
 </style></head><body>
 <h1>MultiPass — {esc(self._msg('report_title'))}</h1>
-<p class="muted">{esc(self._msg('report_generated'))}: {esc(stamp)} · {esc(brand.APP_TITLE)} {esc(getattr(brand, 'APP_VERSION', '1.2.1'))}</p>
+<p class="muted">{esc(self._msg('report_generated'))}: {esc(stamp)} · {esc(brand.APP_TITLE)} {esc(getattr(brand, 'APP_VERSION', '1.2.2'))}</p>
 <p>{esc(self._msg('audit_total'))}: {esc(result.get('total', 0))} · {esc(self._msg('audit_weak'))}: {esc(result.get('weak', 0))} · {esc(self._msg('audit_reused'))}: {esc(result.get('reused', 0))} · {esc(self._msg('audit_old'))}: {esc(result.get('old', 0))} · {esc(self._msg('audit_score'))}: {esc(result.get('score', 100))}</p>
 <h2>{esc(self._msg('report_issues'))}</h2>
 <table><tr><th>{esc(self._msg('field_service'))}</th><th>{esc(self._msg('field_login'))}</th><th>{esc(self._msg('report_problem'))}</th></tr>{''.join(rows) or '<tr><td colspan="3">' + esc(self._msg('audit_good')) + '</td></tr>'}</table>
@@ -937,7 +1120,7 @@ th{{background:#eee}} .muted{{color:#555;font-size:12px}}
             return None
         try:
             default = "MultiPass-audit-" + time.strftime("%Y-%m-%d") + ".html"
-            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=default, file_types=("HTML report (*.html)", "All files (*.*)"))
+            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=default, file_types=(self._msg("files_html"), self._msg("files_all")))
         except Exception:
             return None
         return _file_path(result)
@@ -958,13 +1141,13 @@ th{{background:#eee}} .muted{{color:#555;font-size:12px}}
         backups = vault_core.list_backups()
         backup_lines = "".join("<li>%s</li>" % esc(b.get("name")) for b in backups[:10]) or "<li>—</li>"
         return f"""<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>MultiPass — Emergency Kit</title>
+<html lang="{esc(self.lang)}"><head><meta charset="utf-8"><title>MultiPass — Emergency Kit</title>
 <style>body{{font-family:Segoe UI,Arial,sans-serif;margin:32px;color:#111;line-height:1.5}}
 h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2f2;padding:1px 4px}}
 .box{{border:1px solid #999;padding:12px;border-radius:6px;margin-top:10px}}
 @media print{{body{{margin:12mm}}}}</style></head><body>
 <h1>MultiPass — {esc(self._msg('kit_title'))}</h1>
-<p class="muted">{esc(self._msg('kit_generated'))}: {esc(stamp)} · {esc(brand.APP_TITLE)} {esc(getattr(brand, 'APP_VERSION', '1.2.1'))}</p>
+<p class="muted">{esc(self._msg('kit_generated'))}: {esc(stamp)} · {esc(brand.APP_TITLE)} {esc(getattr(brand, 'APP_VERSION', '1.2.2'))}</p>
 <h2>{esc(self._msg('kit_where'))}</h2>
 <ul><li>{esc(self._msg('kit_vault'))}: <code>{esc(VAULT_FILE)}</code></li>
 <li>{esc(self._msg('kit_backup'))}: <code>{esc(BACKUP_FILE)}</code></li>
@@ -981,7 +1164,7 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
         if self._window is None:
             return None
         try:
-            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename="MultiPass-Emergency-Kit.html", file_types=("HTML document (*.html)", "All files (*.*)"))
+            result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename="MultiPass-Emergency-Kit.html", file_types=(self._msg("files_html"), self._msg("files_all")))
         except Exception:
             return None
         return _file_path(result)
@@ -1007,8 +1190,11 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
             return {"error": self._msg("status_backup_failed")}
         self.entries = data["entries"]
         self.trash = data["trash"]
+        self._apply_meta(data.get("meta") or {})
+        self._reload_hotkeys()
         journal_tool.add(self.master_password, "backup_restore", str(name))
-        return {"ok": True, "entries": self.entries, "trash": self.trash_list(), "status": self._msg("status_backup_restored")}
+        return {"ok": True, "entries": self.entries, "trash": self.trash_list(),
+                "user_name": self.user_name, "settings": self._behavior(), "status": self._msg("status_backup_restored")}
 
     def choose_sync_folder(self):
         if self._window is None:
@@ -1021,10 +1207,10 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
 
     def _do_sync(self):
         if not self.master_password:
-            return {"error": self.tr("status_auto_locked") if self.tr("status_auto_locked") != "status_auto_locked" else "Сначала войдите в хранилище"}
+            return {"error": self._msg("sync_login_required")}
         if self.sync_mode == "off":
-            return {"error": "Синхронизация выключена"}
-        return sync_tool.sync_vault(self.sync_mode, self.sync_path, self.sync_user, self.sync_password, self.master_password)
+            return {"error": self._msg("sync_disabled")}
+        return sync_tool.sync_vault(self.sync_mode, self.sync_path, self.sync_user, self.sync_password, self.master_password, tr=lambda k, **kw: self._msg(k, **kw))
 
     def sync_now(self):
         res = self._do_sync()
@@ -1034,6 +1220,10 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
                 data = load_all(self.master_password)
                 if data:
                     self.trash = data["trash"]
+                    self._apply_meta(data.get("meta") or {})
+                    self._reload_hotkeys()
+                    res["user_name"] = self.user_name
+                    res["settings"] = self._behavior()
             except Exception:
                 pass
         return res
@@ -1132,12 +1322,14 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
             self._hide_window()
             time.sleep(0.45)
             try:
+                if not autotype_target_allowed():
+                    return {"error": self._msg("err_autotype_window")}
                 type_sequence(login or "", password or "", code)
             finally:
                 time.sleep(0.15)
                 self._show_window()
             return {"ok": True, "status": self._msg("status_autotype_done")}
-        return {"error": "Auto-type is supported on Windows only"}
+        return {"error": self._msg("err_autotype_windows_only")}
 
     # --- window controls --------------------------------------------------------
 

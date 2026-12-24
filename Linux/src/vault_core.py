@@ -5,8 +5,8 @@ import secrets
 import shutil
 import time
 
-from crypto import HEADER, MAGIC_EXPORT, MAGIC_VAULT, _open, _seal
-from paths import BACKUP_FILE, BACKUPS, BASE, DATA, ICON_PATH, LEGACY_FILE, NAME_FILE, VAULT_FILE
+from crypto import HEADER, MAGIC_EXPORT, MAGIC_VAULT, _open_with_reason, _seal
+from paths import BACKUP_FILE, BACKUPS, BASE, DATA, ICON_PATH, LEGACY_FILE, NAME_FILE, VAULT_FILE, restrict_permissions
 from services import SERVICES
 
 CATEGORIES = [
@@ -156,7 +156,9 @@ def _decode_all(raw):
             return None
         trash_raw = payload.get("trash", [])
         trash = normalize_entries(trash_raw if isinstance(trash_raw, list) else [])
-        return {"entries": normalized, "trash": trash[:MAX_TRASH]}
+        meta_raw = payload.get("meta", {})
+        meta = meta_raw if isinstance(meta_raw, dict) else {}
+        return {"entries": normalized, "trash": trash[:MAX_TRASH], "meta": meta}
     except Exception:
         return None
 
@@ -167,7 +169,25 @@ def _load_blob_all(path, password, magic):
             blob = f.read()
     except OSError:
         return None
-    return _decode_all(_open(password, blob, magic))
+    raw, reason = _open_with_reason(password, blob, magic)
+    if raw is None:
+        return None
+    data = _decode_all(raw)
+    if data is None:
+        return None
+    if not blob.startswith(magic):
+        # Тихая миграция старого формата шифрования (v2/v3) в MPV4.
+        try:
+            tmp = path + ".migrate.tmp"
+            with open(tmp, "wb") as f:
+                f.write(_seal(password, raw, magic))
+            restrict_permissions(tmp)
+            os.replace(tmp, path)
+            restrict_permissions(path)
+            _hide(path)
+        except OSError:
+            pass
+    return data
 
 
 def _load_blob(path, password, magic):
@@ -202,12 +222,13 @@ def load_legacy():
     return (lines[0] if lines else ""), [x.split("|") for x in lines[1:] if x.count("|") == 2]
 
 
-def _blob(entries, trash=None):
-    payload = {"version": 2, "entries": normalize_entries(entries)}
+def _blob(entries, trash=None, meta=None):
+    payload = {"version": 3, "entries": normalize_entries(entries)}
     if trash:
         payload["trash"] = normalize_entries(trash)[:MAX_TRASH]
     else:
         payload["trash"] = []
+    payload["meta"] = meta if isinstance(meta, dict) else {}
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
@@ -220,6 +241,7 @@ def _rotate_backups():
         stamp = time.strftime("%Y%m%d-%H%M%S")
         target = os.path.join(BACKUPS, f"multipass-{stamp}.bak")
         shutil.copy2(VAULT_FILE, target)
+        restrict_permissions(target)
         _hide(target)
     except OSError:
         pass
@@ -267,30 +289,43 @@ def restore_backup(name, password):
     data = _load_blob_all(full, password, MAGIC_VAULT)
     if data is None:
         return None
-    save_entries(password, data["entries"], data["trash"], _skip_backup=True)
+    meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    if not meta:
+        current = load_all(password)
+        meta = current.get("meta") if current and isinstance(current.get("meta"), dict) else {}
+    data["meta"] = meta or {}
+    save_entries(password, data["entries"], data["trash"], _skip_backup=True, meta=data["meta"])
     return data
 
 
-def save_entries(password, entries, trash=None, cleanup_legacy=False, _skip_backup=False):
+def save_entries(password, entries, trash=None, cleanup_legacy=False, _skip_backup=False, meta=None):
+    existing = None
+    if trash is None or meta is None:
+        existing = load_all(password) if os.path.isfile(VAULT_FILE) else None
     if trash is None:
-        data = load_all(password)
-        trash = data["trash"] if data else []
-    blob = _seal(password, _blob(entries, trash), MAGIC_VAULT)
+        trash = existing["trash"] if existing else []
+    if meta is None:
+        meta = existing["meta"] if existing else {}
+    blob = _seal(password, _blob(entries, trash, meta), MAGIC_VAULT)
     if os.path.isfile(VAULT_FILE):
         if not _skip_backup:
             _rotate_backups()
         try:
             shutil.copy2(VAULT_FILE, BACKUP_FILE)
+            restrict_permissions(BACKUP_FILE)
         except OSError:
             pass
     else:
         with open(BACKUP_FILE, "wb") as f:
             f.write(blob)
+        restrict_permissions(BACKUP_FILE)
         _hide(BACKUP_FILE)
     tmp = VAULT_FILE + ".tmp"
     with open(tmp, "wb") as f:
         f.write(blob)
+    restrict_permissions(tmp)
     os.replace(tmp, VAULT_FILE)
+    restrict_permissions(VAULT_FILE)
     _hide(VAULT_FILE)
     if cleanup_legacy and os.path.isfile(LEGACY_FILE):
         try:
@@ -299,9 +334,19 @@ def save_entries(password, entries, trash=None, cleanup_legacy=False, _skip_back
             pass
 
 
+def save_meta(password, meta):
+    """Обновляет зашифрованные метаданные сейфа (имя, настройки синхронизации и т. п.)."""
+    data = load_all(password)
+    if data is None:
+        return False
+    save_entries(password, data["entries"], data["trash"], _skip_backup=True, meta=meta if isinstance(meta, dict) else {})
+    return True
+
+
 def export_entries(path, password, entries):
     with open(path, "wb") as f:
         f.write(_seal(password, _blob(entries), MAGIC_EXPORT))
+    restrict_permissions(path)
     _hide(path)
 
 

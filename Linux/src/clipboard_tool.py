@@ -26,6 +26,8 @@ if _IS_WIN:
     user32.GetClipboardData.restype = wt.HANDLE
     user32.SetClipboardData.argtypes = [wt.UINT, wt.HANDLE]
     user32.SetClipboardData.restype = wt.HANDLE
+    user32.RegisterClipboardFormatW.argtypes = [wt.LPCWSTR]
+    user32.RegisterClipboardFormatW.restype = wt.UINT
     kernel32.GlobalAlloc.argtypes = [wt.UINT, ctypes.c_size_t]
     kernel32.GlobalAlloc.restype = wt.HGLOBAL
     kernel32.GlobalLock.argtypes = [wt.HGLOBAL]
@@ -34,6 +36,9 @@ if _IS_WIN:
     kernel32.GlobalFree.argtypes = [wt.HGLOBAL]
     kernel32.GlobalFree.restype = wt.HGLOBAL
 
+    _CF_EXCLUDE_MONITOR = user32.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing")
+    _CF_HISTORY = user32.RegisterClipboardFormatW("CanIncludeInClipboardHistory")
+
 
 def _open_clipboard(retries=10):
     for _ in range(retries):
@@ -41,6 +46,26 @@ def _open_clipboard(retries=10):
             return True
         time.sleep(0.03)
     return False
+
+
+def _set_dword_format(fmt, value=0):
+    if not fmt:
+        return False
+    data = (ctypes.c_uint32 * 1)(value)
+    size = ctypes.sizeof(data)
+    handle = kernel32.GlobalAlloc(0x0002, size)
+    if not handle:
+        return False
+    ptr = kernel32.GlobalLock(handle)
+    if not ptr:
+        kernel32.GlobalFree(handle)
+        return False
+    ctypes.memmove(ptr, data, size)
+    kernel32.GlobalUnlock(handle)
+    if not user32.SetClipboardData(fmt, handle):
+        kernel32.GlobalFree(handle)
+        return False
+    return True
 
 
 def get_text():
@@ -64,6 +89,7 @@ def get_text():
 
 
 def set_text(text):
+    """Копирует текст и помечает данные как исключённые из истории/облачного буфера."""
     if not _IS_WIN or not _open_clipboard():
         return False
     try:
@@ -82,6 +108,12 @@ def set_text(text):
         if not user32.SetClipboardData(13, handle):
             kernel32.GlobalFree(handle)
             return False
+        # Win+V (история) и облачный буфер не должны сохранять пароль.
+        try:
+            _set_dword_format(_CF_HISTORY, 0)
+            _set_dword_format(_CF_EXCLUDE_MONITOR, 0)
+        except Exception:
+            pass
         return True
     except Exception:
         return False

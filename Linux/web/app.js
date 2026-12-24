@@ -8,7 +8,7 @@ const KIND_ICONS = { note: "📝", card: "💳", document: "📄", api: "🔑", 
 let api = null;
 const S = {
   title: "MultiPass by Critica",
-  version: "1.2.1",
+  version: "1.2.2",
   lang: "ru",
   langName: "Русский",
   strings: {},
@@ -30,7 +30,7 @@ const S = {
   settingsOpen: false,
   settings: {
     auto_lock_minutes: 5,
-    clipboard_seconds: 20,
+    clipboard_seconds: 15,
     close_to_tray: true,
     hotkeys_enabled: true,
     autostart: false,
@@ -142,7 +142,7 @@ function renderAuth() {
       <input id="authName" class="glass-input" type="text" autocomplete="off">`;
     button = t("btn_continue");
   } else if (mode === "login") {
-    title = t("login_title", { name: S.user_name });
+    title = S.user_name ? t("login_title", { name: S.user_name }) : "MultiPass";
     subtitle = t("login_sub");
     hint = `<div class="hint-box">${esc(t("hint_hidden"))}</div>`;
     fields = `<label class="field-label" for="authP1">${esc(t("label_master"))}</label>
@@ -200,8 +200,12 @@ async function submitAuthForm() {
     const p2 = $("authP2") ? $("authP2").value : "";
     const res = await api.auth(mode, p1, p2);
     if (res.error) { errorEl.textContent = res.error; return; }
+    if (res.user_name !== undefined) S.user_name = res.user_name;
+    if (res.settings) S.settings = Object.assign(S.settings, res.settings);
     if (res.next === "main") {
+      S.has_vault = true;
       S.entries = res.entries || [];
+      S.trash = res.trash || [];
       openMain(res.status || "");
     } else if (res.next === "reset") {
       showAuth("reset");
@@ -320,32 +324,32 @@ function createFromTemplate() {
     newEntry("password");
     $("serviceInput").value = "Wi-Fi";
     $("categoryInput").value = "other";
-    $("notesInput").value = "SSID:\nПароль Wi-Fi:\nТип безопасности:";
+    $("notesInput").value = t("tpl_notes_wifi");
   } else if (kind === "card") {
     newEntry("card");
     $("serviceInput").value = t("tpl_card");
     $("categoryInput").value = "finance";
-    $("notesInput").value = "Банк:\nНомер карты:\nСрок действия:\nCVC/CVV:\nВладелец:";
+    $("notesInput").value = t("tpl_notes_card");
   } else if (kind === "document") {
     newEntry("document");
     $("serviceInput").value = t("tpl_document");
     $("categoryInput").value = "personal";
-    $("notesInput").value = "Документ:\nСерия и номер:\nДата выдачи:\nКем выдан:\nСрок действия:";
+    $("notesInput").value = t("tpl_notes_document");
   } else if (kind === "api") {
     newEntry("api");
     $("serviceInput").value = t("tpl_api");
     $("categoryInput").value = "work";
-    $("notesInput").value = "Сервис:\nKey ID / Client ID:\nEndpoint:\nПрава доступа:";
+    $("notesInput").value = t("tpl_notes_api");
   } else if (kind === "ssh") {
     newEntry("ssh");
     $("serviceInput").value = t("tpl_ssh");
     $("categoryInput").value = "work";
-    $("notesInput").value = "Хост и порт:\nПользователь:\nПриватный ключ / путь:\nPassphrase:";
+    $("notesInput").value = t("tpl_notes_ssh");
   } else if (kind === "license") {
     newEntry("license");
     $("serviceInput").value = t("tpl_license");
     $("categoryInput").value = "work";
-    $("notesInput").value = "Программа:\nКлюч:\nДата покупки:\nПоддержка:";
+    $("notesInput").value = t("tpl_notes_license");
   } else {
     newEntry(kind);
   }
@@ -636,7 +640,7 @@ async function generatePassword() {
   const payload = {
     preset,
     length: parseInt(lengthRaw, 10) || 16,
-    words: parseInt(lengthRaw, 10) || 4,
+    words: parseInt(lengthRaw, 10) || 6,
     separator: $("genSeparator") ? $("genSeparator").value : "-",
     capitalize: $("genCapitalize") ? $("genCapitalize").checked : false,
     digits_tail: $("genDigitsTail") ? $("genDigitsTail").checked : false,
@@ -653,7 +657,8 @@ async function generatePassword() {
     $("showPwd").checked = true;
     $("passwordInput").type = "text";
     applyStrength(res.strength);
-    setStatus(res.status, true);
+    if (res.entropy_bits) setStatus(`${res.status} · ${t("entropy_bits", { n: res.entropy_bits })}`, true);
+    else setStatus(res.status, true);
   } catch (err) { setStatus(String(err), false); }
 }
 
@@ -730,9 +735,9 @@ async function updateTotp() {
 
 function fmtSize(bytes) {
   const n = Number(bytes || 0);
-  if (n < 1024) return `${n} Б`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} КБ`;
-  return `${(n / (1024 * 1024)).toFixed(2)} МБ`;
+  if (n < 1024) return `${n} ${t("size_b")}`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} ${t("size_kb")}`;
+  return `${(n / (1024 * 1024)).toFixed(2)} ${t("size_mb")}`;
 }
 
 function renderAttachments() {
@@ -879,9 +884,11 @@ async function autoTypeEntry() {
 async function lockApp(auto = false) {
   try { await api.lock(); } catch (_) {}
   S.entries = [];
+  S.trash = [];
   S.selected = null;
   S.isNew = true;
   S.attachments = [];
+  S.user_name = "";
   showAuth("login");
   if (auto) toast(t("status_auto_locked"));
 }
@@ -1099,7 +1106,7 @@ function generatorOptions() {
   return {
     preset: $("presetSelect").value || "strong",
     length: parseInt($("lengthInput").value, 10) || 16,
-    words: parseInt($("lengthInput").value, 10) || 4,
+    words: parseInt($("lengthInput").value, 10) || 6,
     separator: $("genSeparator") ? ($("genSeparator").value || "-") : "-",
     capitalize: $("genCapitalize") ? $("genCapitalize").checked : false,
     digits_tail: $("genDigitsTail") ? $("genDigitsTail").checked : false,
@@ -1117,7 +1124,7 @@ function applyGenProfile() {
   const p = list.find((x) => x.name === name);
   if (!p) return;
   $("presetSelect").value = PRESET_IDS.includes(p.preset) ? p.preset : "strong";
-  $("lengthInput").value = p.preset === "passphrase" ? String(p.words || 4) : String(p.length || 16);
+  $("lengthInput").value = p.preset === "passphrase" ? String(p.words || 6) : String(p.length || 16);
   $("genUpper").checked = p.upper !== false;
   $("genLower").checked = p.lower !== false;
   $("genDigits").checked = p.digits !== false;
@@ -1215,6 +1222,9 @@ function restoreBackup(name) {
       if (res.error) { toast(res.error); return; }
       S.entries = res.entries || [];
       S.trash = res.trash || [];
+      if (res.user_name !== undefined) S.user_name = res.user_name;
+      if (res.settings) S.settings = Object.assign(S.settings, res.settings);
+      updateMainStrings();
       renderTagFilter(); renderFolderFilter(); refreshList();
       if (S.entries.length) selectEntry(0); else newEntry();
       toast(res.status);
@@ -1355,7 +1365,8 @@ function fillSettingsUI() {
     $("syncMode").value = S.settings.sync_mode || "off";
     $("syncPath").value = S.settings.sync_path || "";
     $("syncUser").value = S.settings.sync_user || "";
-    $("syncPass").value = S.settings.sync_password || "";
+    $("syncPass").value = "";
+    $("syncPass").placeholder = S.settings.has_sync_password ? "••••••••" : "";
     $("syncAuto").checked = !!S.settings.sync_auto;
     updateSyncFieldsState();
   }
@@ -1415,6 +1426,8 @@ async function syncNow() {
       toast(t("sync_error", { err: msg }));
       return;
     }
+    if (res.user_name !== undefined) S.user_name = res.user_name;
+    if (res.settings) S.settings = Object.assign(S.settings, res.settings);
     if (res.entries) {
       S.entries = res.entries;
       renderTagFilter();
@@ -1422,6 +1435,7 @@ async function syncNow() {
       else newEntry();
       refreshList();
     }
+    if (res.user_name !== undefined || res.settings) updateMainStrings();
     toast(t("sync_done", { action: res.status || res.action || "" }));
   } catch (err) { toast(String(err)); }
 }
@@ -1450,7 +1464,11 @@ async function checkReminders() {
   } catch (_) {}
 }
 
-async function checkBreaches() {
+function checkBreaches() {
+  askConfirm(t("hibp_warning_title"), t("hibp_warning_text"), runBreachCheck);
+}
+
+async function runBreachCheck() {
   const btn = $("breachBtn"), out = $("breachResult");
   if (btn) btn.disabled = true;
   if (out) out.textContent = t("breach_checking");
@@ -1808,7 +1826,7 @@ async function init() {
   S.services = boot.services;
   S.categories = boot.categories || CATEGORY_IDS;
   S.settings = Object.assign({
-    auto_lock_minutes: 5, clipboard_seconds: 20, close_to_tray: true, hotkeys_enabled: true,
+    auto_lock_minutes: 5, clipboard_seconds: 15, close_to_tray: true, hotkeys_enabled: true,
     autostart: false,
     hotkeys: { toggle: "Ctrl+Alt+M", lock: "Ctrl+Alt+L", autotype: "Ctrl+Alt+A", search: "Ctrl+Alt+F" },
     gen_profiles: [],
@@ -1828,9 +1846,9 @@ async function init() {
   renderSyncModeOptions();
   fillSettingsUI();
   document.documentElement.dir = ["ar", "he", "fa", "ur"].includes(S.lang) ? "rtl" : "ltr";
-  if (!S.user_name) showAuth("name");
-  else if (!S.has_vault) showAuth("create");
-  else showAuth("login");
+  if (S.has_vault) showAuth("login");
+  else if (!S.user_name) showAuth("name");
+  else showAuth("create");
 }
 
 let initStarted = false;

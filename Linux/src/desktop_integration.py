@@ -130,6 +130,46 @@ def press_enter():
     _send_key(0x0D, 0, 0x0002)
 
 
+_ALLOWED_AUTOTYPE_PROCESSES = {
+    "chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "brave.exe",
+    "vivaldi.exe", "yandex.exe", "browser.exe", "chromium.exe", "iexplore.exe",
+    "librewolf.exe", "waterfox.exe", "arc.exe", "safari.exe",
+}
+
+
+def autotype_target_allowed():
+    """Разрешает автоввод только когда активно окно известного браузера."""
+    if not _IS_WIN:
+        return False
+    try:
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        user32.GetForegroundWindow.restype = ctypes.c_void_p
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return False
+        pid = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if not pid.value:
+            return False
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        h = kernel32.OpenProcess(0x1000, False, pid.value)
+        if not h:
+            return False
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = ctypes.c_ulong(len(buf))
+            kernel32.QueryFullProcessImageNameW.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_ulong)]
+            if not kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                return False
+            return os.path.basename(buf.value).lower() in _ALLOWED_AUTOTYPE_PROCESSES
+        finally:
+            kernel32.CloseHandle(h)
+    except Exception:
+        return False
+
+
 def type_sequence(login, password, totp_code="", delay=0.012):
     if not _IS_WIN:
         return False
@@ -528,8 +568,16 @@ def run_session_lock_monitor(callback, stop_event):
     user32.OpenInputDesktop.restype = ctypes.c_void_p
     user32.CloseDesktop.argtypes = [ctypes.c_void_p]
     prev_locked = False
+    last_tick = time.time()
     while not stop_event.is_set():
         try:
+            now = time.time()
+            if now - last_tick > 10:
+                try:
+                    callback()
+                except Exception:
+                    pass
+            last_tick = now
             handle = user32.OpenInputDesktop(0, False, 0x0100)
             locked = not bool(handle)
             if handle:

@@ -1,6 +1,7 @@
 import getpass
 import sys
 
+from passwords import MIN_MASTER_LENGTH, master_password_problem
 from services import SERVICES
 
 
@@ -14,10 +15,14 @@ def hint_line():
 
 def ask_master():
     while True:
-        p = secret("Придумайте мастер-пароль (минимум 6 символов): ").strip()
-        if len(p) >= 6:
+        p = secret(f"Придумайте мастер-пароль (минимум {MIN_MASTER_LENGTH} символов, не словарный): ").strip()
+        problem = master_password_problem(p)
+        if not problem:
             return p
-        print("Мастер-пароль из 0–5 символов не подходит. Придумайте другой, более надёжный пароль.")
+        if problem == "short":
+            print(f"Мастер-пароль должен быть не короче {MIN_MASTER_LENGTH} символов.")
+        else:
+            print("Мастер-пароль слишком простой. Используйте длинную фразу или сочетание букв, цифр и символов.")
 
 
 def choose_service(current=None):

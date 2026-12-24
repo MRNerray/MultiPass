@@ -1,74 +1,181 @@
+"""Защита входа: лимит попыток и журнал попыток в машинно-привязанном файле.
+
+Файл data/security.json шифруется AES-256-GCM ключом, выведенным из
+идентификатора машины (MachineGuid / machine-id) и подписывается тегом GCM.
+Удаление или повреждение файла при существующем сейфе считается попыткой
+обхода блокировки: состояние пересоздаётся с блокировкой на 30 секунд.
+"""
+import base64
+import hashlib
 import json
 import os
+import platform
+import subprocess
+import threading
 import time
+import uuid
 
-from paths import DATA
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from paths import DATA, VAULT_FILE, restrict_permissions
 
 SECURITY_FILE = os.path.join(DATA, "security.json")
 MAX_ATTEMPTS_LOG = 100
+MAX_ATTEMPTS = 5
+BASE_DELAY = 30
+_LOCK = threading.RLock()
+_AAD = b"MultiPass-security-v2"
 
 
-def _load():
+def _machine_id():
     try:
-        with open(SECURITY_FILE, encoding="utf-8") as f:
-            data = json.load(f)
-            return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+        if os.name == "nt":
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography") as key:
+                value, _ = winreg.QueryValueEx(key, "MachineGuid")
+                if value:
+                    return str(value)
+        else:
+            for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        value = f.read().strip()
+                    if value:
+                        return value
+                except OSError:
+                    pass
+    except Exception:
+        pass
+    return "%s|%s" % (platform.node(), uuid.getnode())
 
 
-def _save(data):
+def _key():
+    return hashlib.sha256(b"MultiPass security state v2|" + _machine_id().encode("utf-8")).digest()
+
+
+def _encrypt(state):
+    nonce = os.urandom(12)
+    cipher = AESGCM(_key()).encrypt(nonce, json.dumps(state, ensure_ascii=False).encode("utf-8"), _AAD)
+    return {"v": 2, "blob": base64.b64encode(nonce + cipher).decode("ascii")}
+
+
+def _decrypt(raw):
+    if not isinstance(raw, dict) or "blob" not in raw:
+        return None
+    try:
+        blob = base64.b64decode(raw["blob"], validate=True)
+        if len(blob) < 12 + 16:
+            return None
+        plain = AESGCM(_key()).decrypt(blob[:12], blob[12:], _AAD)
+        data = json.loads(plain.decode("utf-8"))
+        return data if isinstance(data, dict) else None
+    except (InvalidTag, ValueError, Exception):
+        return None
+
+
+def _fresh_tamper_state(now):
+    delay = BASE_DELAY
+    return {"fails": MAX_ATTEMPTS, "locked_until": now + delay, "last_fail": now,
+            "attempts": [{"at": now, "ok": False, "tamper": True}], "tampered": True}
+
+
+def _write(state):
     try:
         os.makedirs(DATA, exist_ok=True)
+        payload = json.dumps(_encrypt(state), ensure_ascii=False)
         tmp = SECURITY_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False)
+            f.write(payload)
+        restrict_permissions(tmp)
         os.replace(tmp, SECURITY_FILE)
+        restrict_permissions(SECURITY_FILE)
     except OSError:
         pass
 
 
+def _read():
+    """Возвращает (state, ok). ok=False — файла нет или он повреждён/подменён."""
+    try:
+        with open(SECURITY_FILE, encoding="utf-8") as f:
+            raw = json.load(f)
+    except OSError:
+        return None, False
+    except ValueError:
+        return None, False
+    if not isinstance(raw, dict):
+        return None, False
+    # Миграция старого открытого security.json (без подписи/шифрования).
+    if "blob" not in raw and any(k in raw for k in ("fails", "locked_until", "attempts")):
+        state = {"fails": int(raw.get("fails") or 0), "locked_until": float(raw.get("locked_until") or 0),
+                 "last_fail": float(raw.get("last_fail") or 0), "attempts": raw.get("attempts") if isinstance(raw.get("attempts"), list) else []}
+        _write(state)
+        return state, True
+    state = _decrypt(raw)
+    if state is None:
+        return None, False
+    return state, True
+
+
+def _load(now=None):
+    """Загружает состояние; при отсутствии/повреждении при существующем сейфе — блокирует."""
+    now = time.time() if now is None else now
+    state, ok = _read()
+    if ok:
+        return state
+    if not os.path.isfile(VAULT_FILE):
+        return {}
+    state = _fresh_tamper_state(now)
+    _write(state)
+    return state
+
+
 def locked_for(now=None):
     now = time.time() if now is None else now
-    data = _load()
-    until = float(data.get("locked_until") or 0)
-    return max(0.0, until - now)
+    with _LOCK:
+        data = _load(now)
+        until = float(data.get("locked_until") or 0)
+        return max(0.0, until - now)
 
 
-def register_failure(max_attempts=5, base_delay=30, now=None):
+def register_failure(max_attempts=MAX_ATTEMPTS, base_delay=BASE_DELAY, now=None):
     now = time.time() if now is None else now
-    data = _load()
-    fails = int(data.get("fails") or 0) + 1
-    locked_until = float(data.get("locked_until") or 0)
-    delay = 0
-    if fails >= max_attempts:
-        delay = min(900, base_delay * (2 ** max(0, fails - max_attempts)))
-        locked_until = max(locked_until, now + delay)
-    data.update({"fails": fails, "locked_until": locked_until, "last_fail": now})
-    _save(data)
-    return fails, delay
+    with _LOCK:
+        data = _load(now)
+        fails = int(data.get("fails") or 0) + 1
+        locked_until = float(data.get("locked_until") or 0)
+        delay = 0
+        if fails >= max_attempts:
+            delay = min(900, base_delay * (2 ** max(0, fails - max_attempts)))
+            locked_until = max(locked_until, now + delay)
+        data.update({"fails": fails, "locked_until": locked_until, "last_fail": now, "tampered": False})
+        _write(data)
+        return fails, delay
 
 
 def reset():
-    data = _load()
-    if data:
-        data.update({"fails": 0, "locked_until": 0})
-        _save(data)
+    with _LOCK:
+        data = _load()
+        if data is not None:
+            data.update({"fails": 0, "locked_until": 0, "tampered": False})
+            _write(data)
 
 
 def record_attempt(ok, now=None):
     now = time.time() if now is None else now
-    data = _load()
-    attempts = data.get("attempts")
-    if not isinstance(attempts, list):
-        attempts = []
-    attempts.append({"at": now, "ok": bool(ok)})
-    data["attempts"] = attempts[-MAX_ATTEMPTS_LOG:]
-    _save(data)
+    with _LOCK:
+        data = _load(now)
+        attempts = data.get("attempts")
+        if not isinstance(attempts, list):
+            attempts = []
+        attempts.append({"at": now, "ok": bool(ok)})
+        data["attempts"] = attempts[-MAX_ATTEMPTS_LOG:]
+        _write(data)
 
 
 def failed_attempts(limit=50):
-    data = _load()
+    with _LOCK:
+        data = _load()
     attempts = data.get("attempts")
     if not isinstance(attempts, list):
         return []
@@ -77,4 +184,5 @@ def failed_attempts(limit=50):
 
 
 def failures():
-    return int(_load().get("fails") or 0)
+    with _LOCK:
+        return int(_load().get("fails") or 0)

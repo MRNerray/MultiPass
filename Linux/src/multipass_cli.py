@@ -1,11 +1,13 @@
 import os
 
 import audit_tool
+import login_guard
 import totp_tool
 import vault_core as vc
 from cli_helpers import ask_master, ask_number, choose_service, hint_line, secret
-from passwords import generate_by_options, strength_level
-from profile import load_user_name, save_user_name
+from passwords import MIN_MASTER_LENGTH, generate_by_options, master_password_problem, strength_level
+from profile import load_user_name, remove_user_name
+from settings import clean_private, load_legacy_private, load_settings, save_settings
 
 master, entries = None, []
 
@@ -160,16 +162,30 @@ def audit_entries():
 
 def change_master():
     global master
+    remaining = login_guard.locked_for()
+    if remaining > 0:
+        print(f"Смена пароля временно заблокирована. Повторите через {int(remaining) + 1} с.")
+        return
     current = secret("Текущий мастер-пароль: ")
     if current != master:
-        print("Текущий пароль указан неверно.")
+        fails, delay = login_guard.register_failure()
+        login_guard.record_attempt(False)
+        if delay:
+            print(f"Слишком много попыток. Повторите через {int(delay)} с.")
+        else:
+            print("Текущий пароль указан неверно.")
         return
+    login_guard.reset()
+    login_guard.record_attempt(True)
     new = ask_master()
     if new == master:
         print("Новый пароль должен отличаться от текущего.")
         return
+    data = vc.load_all(master)
+    meta = data.get("meta") if data and isinstance(data.get("meta"), dict) else {}
+    trash = data.get("trash") if data else None
     try:
-        vc.save_entries(new, entries)
+        vc.save_entries(new, entries, trash=trash, meta=meta)
     except OSError as exc:
         print(f"Не удалось сохранить: {exc}")
         return
@@ -180,9 +196,10 @@ def change_master():
 def export_vault():
     default = os.path.join(vc.DATA, "multipass-export.mpvault")
     path = input(f"Файл экспорта [{default}]: ").strip().strip('"') or default
-    password = secret("Пароль для экспорта (минимум 6 символов): ").strip()
-    if len(password) < 6:
-        print("Пароль для экспорта слишком короткий.")
+    password = secret(f"Пароль для экспорта (минимум {MIN_MASTER_LENGTH} символов): ").strip()
+    problem = master_password_problem(password)
+    if problem:
+        print("Пароль для экспорта слишком короткий." if problem == "short" else "Пароль для экспорта слишком простой.")
         return
     try:
         vc.export_entries(path, password, entries)
@@ -215,42 +232,117 @@ def import_vault():
     print(f"Импортировано записей: {len(added)}.")
 
 
+def _build_meta(meta=None):
+    combined = {}
+    try:
+        combined.update(load_legacy_private())
+    except Exception:
+        pass
+    if isinstance(meta, dict):
+        combined.update(meta)
+    cleaned = clean_private(combined)
+    name = ""
+    if isinstance(meta, dict):
+        name = str(meta.get("name") or "").strip()[:200]
+    if not name:
+        name = load_user_name()
+    cleaned["name"] = name[:200]
+    return cleaned
+
+
+def _cleanup_plaintext():
+    remove_user_name()
+    try:
+        save_settings(load_settings())
+    except Exception:
+        pass
+
+
 def login():
     global master, entries
-    name = load_user_name()
-    if name:
-        print(f"Здравствуйте, {name}!{hint_line()}")
-    else:
-        name = input("Как вас зовут? ").strip() or "друг"
-        save_user_name(name)
-        print(f"Приятно познакомиться, {name}!{hint_line()}")
     if vc.vault_exists():
         while True:
+            remaining = login_guard.locked_for()
+            if remaining > 0:
+                print(f"Вход временно заблокирован. Повторите через {int(remaining) + 1} с.")
+                raise SystemExit(1)
             pw = secret("Мастер-пароль: ")
-            loaded = vc.load_entries(pw)
-            if loaded is not None:
-                master, entries = pw, loaded
+            data = vc.load_all(pw)
+            if data is not None:
+                login_guard.reset()
+                login_guard.record_attempt(True)
+                master, entries = pw, data["entries"]
+                stored = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+                meta = _build_meta(stored)
+                saved = True
+                if meta != stored:
+                    try:
+                        saved = bool(vc.save_meta(pw, meta))
+                    except OSError:
+                        saved = False
+                if saved:
+                    _cleanup_plaintext()
+                else:
+                    meta = stored
+                name = str(meta.get("name") or "").strip()
+                if not name:
+                    name = input("Как вас зовут? ").strip() or "друг"
+                    meta = dict(meta)
+                    meta["name"] = name
+                    try:
+                        vc.save_meta(pw, meta)
+                        _cleanup_plaintext()
+                    except OSError:
+                        pass
+                print(f"Здравствуйте, {name}!{hint_line()}")
                 break
-            print("Неверный мастер-пароль.")
+            fails, delay = login_guard.register_failure()
+            login_guard.record_attempt(False)
+            if delay:
+                print(f"Слишком много попыток. Повторите через {int(delay)} с.")
+            else:
+                print("Неверный мастер-пароль.")
     elif vc.legacy_exists() and vc.load_legacy()[0]:
+        remaining = login_guard.locked_for()
+        if remaining > 0:
+            print(f"Вход временно заблокирован. Повторите через {int(remaining) + 1} с.")
+            raise SystemExit(1)
         old_master, old_entries = vc.load_legacy()
         if secret("Мастер-пароль: ") != old_master:
-            print("Неверный мастер-пароль.")
+            fails, delay = login_guard.register_failure()
+            login_guard.record_attempt(False)
+            print(f"Слишком много попыток. Повторите через {int(delay)} с." if delay else "Неверный мастер-пароль.")
             raise SystemExit(1)
+        login_guard.reset()
+        login_guard.record_attempt(True)
+        name = load_user_name()
+        if not name:
+            name = input("Как вас зовут? ").strip() or "друг"
         entries = vc.normalize_entries(old_entries)
-        if len(old_master) < 6:
+        meta = _build_meta({})
+        meta["name"] = name
+        if master_password_problem(old_master):
             print("Старый мастер-пароль короче 6 символов. Придумайте новый.")
             master = ask_master()
-            vc.save_entries(master, entries, cleanup_legacy=True)
+            vc.save_entries(master, entries, cleanup_legacy=True, meta=meta)
             print("Мастер-пароль изменён. Данные зашифрованы.")
         else:
             master = old_master
-            vc.save_entries(master, entries, cleanup_legacy=True)
+            vc.save_entries(master, entries, cleanup_legacy=True, meta=meta)
             print("Данные зашифрованы.")
+        _cleanup_plaintext()
+        print(f"Здравствуйте, {name}!{hint_line()}")
     else:
+        name = input("Как вас зовут? ").strip() or "друг"
+        print(f"Приятно познакомиться, {name}!{hint_line()}")
         master = ask_master()
         entries = []
-        vc.save_entries(master, entries, cleanup_legacy=True)
+        meta = _build_meta({})
+        meta["name"] = name
+        vc.save_entries(master, entries, cleanup_legacy=True, meta=meta)
+        login_guard.reset()
+        login_guard.record_attempt(True)
+        _cleanup_plaintext()
         print("Мастер-пароль сохранён.")
 
 
