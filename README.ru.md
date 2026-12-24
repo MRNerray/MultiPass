@@ -263,4 +263,6 @@ Linux-редакция — отдельная папка `Desktop\MultiPass\Linu
 
 ## Лицензия
 
-Добавьте файл `LICENSE` перед публикацией. © Critica.
+Проект распространяется по лицензии [MIT](LICENSE).
+
+© Critica
