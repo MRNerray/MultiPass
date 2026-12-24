@@ -585,6 +585,24 @@
     box-shadow:inset 0 1px 0 color-mix(in srgb, #ffffff 16%, transparent), 0 14px 30px -18px color-mix(in srgb, #000000 80%, transparent)}
   .steps .num{background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent-2) 12%, transparent));
     box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 26%, transparent)}
+
+  /* ---------- interactive mock window ---------- */
+  .search:focus-within{border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent)}
+  .mock-search{flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--text); font:inherit; font-size:13.5px; line-height:1.4; padding:0}
+  .mock-search::placeholder{color:var(--muted)}
+  .mock-search::-webkit-search-cancel-button{-webkit-appearance:none; appearance:none}
+  button.row{width:100%; text-align:left; font:inherit; color:inherit; background:transparent; cursor:pointer; transition:background-color .18s, border-color .18s}
+  button.row:hover{background:color-mix(in srgb, var(--surface-2) 62%, transparent)}
+  button.row.hi{background:var(--surface-2); border-color:var(--border)}
+  button.row:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .row-txt{display:block; min-width:0}
+  .row-name, .row-sub{display:block}
+  button.side-ico{border:0; background:transparent; cursor:pointer; font:inherit; padding:0; transition:background-color .18s, color .18s}
+  button.side-ico:hover{color:var(--text); background:var(--surface-2)}
+  button.side-ico.on:hover{background:var(--accent-soft); color:var(--accent)}
+  button.side-ico:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .mock-empty{padding:16px 12px; color:var(--muted); font-size:13.5px; text-align:center}
+  .row[hidden], .mock-empty[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -660,43 +678,44 @@
         <p class="fine" data-i18n="hero.fine">Python 3 · pywebview · HTML/CSS/JS · zxcvbn · PyInstaller · 256 языков интерфейса</p>
       </div>
 
-      <div class="mock" role="img" aria-label="Макет окна приложения MultiPass со списком сохранённых сервисов">
+      <div class="mock" id="mockWin" role="group" aria-label="Демо-окно приложения MultiPass">
         <div class="mock-bar" aria-hidden="true">
           <span class="dot"></span><span class="dot"></span><span class="dot"></span>
           <span class="mock-title">MultiPass by Critica</span>
         </div>
-        <div class="mock-body" aria-hidden="true">
+        <div class="mock-body">
           <div class="mock-side">
-            <span class="side-ico on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/></svg></span>
-            <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span>
-            <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></span>
+            <button type="button" class="side-ico on" data-mock-act="list" aria-label="Хранилище" data-i18n-aria="mock.tabAll" title="Хранилище" data-i18n-title="mock.tabAll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/></svg></button>
+            <button type="button" class="side-ico" data-mock-act="add" aria-label="Добавить запись" data-i18n-aria="mock.tabAdd" title="Добавить запись" data-i18n-title="mock.tabAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button type="button" class="side-ico" data-mock-act="theme" aria-label="Сменить тему" data-i18n-aria="mock.tabTheme" title="Сменить тему" data-i18n-title="mock.tabTheme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
           </div>
           <div class="mock-main">
             <div class="search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-              <span data-i18n="mock.search">Поиск по сервису или логину…</span>
+              <input type="search" id="mockSearch" class="mock-search" autocomplete="off" spellcheck="false" placeholder="Поиск по сервису или логину…" aria-label="Поиск по сервису или логину…" data-i18n-aria="mock.search">
             </div>
 
-            <div class="row hi">
+            <button type="button" class="row hi">
               <span class="avatar av-1">G</span>
-              <div><div class="row-name">github.com</div><div class="row-sub">dev@example.com</div></div>
-              <div class="row-meta"><div class="bars"><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></div><div class="lv" data-i18n="mock.legend">Легенда</div></div>
-            </div>
-            <div class="row">
+              <span class="row-txt"><span class="row-name">github.com</span><span class="row-sub">dev@example.com</span></span>
+              <span class="row-meta"><span class="bars"><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></span><span class="lv" data-i18n="mock.legend">Легенда</span></span>
+            </button>
+            <button type="button" class="row">
               <span class="avatar av-2">M</span>
-              <div><div class="row-name">mail.example.com</div><div class="row-sub">name@example.com</div></div>
-              <div class="row-meta"><div class="bars"><b class="f"></b><b class="f"></b><b class="f"></b><b></b></div><div class="lv" data-i18n="mock.high">Высокий</div></div>
-            </div>
-            <div class="row">
+              <span class="row-txt"><span class="row-name">mail.example.com</span><span class="row-sub">name@example.com</span></span>
+              <span class="row-meta"><span class="bars"><b class="f"></b><b class="f"></b><b class="f"></b><b></b></span><span class="lv" data-i18n="mock.high">Высокий</span></span>
+            </button>
+            <button type="button" class="row">
               <span class="avatar av-3">B</span>
-              <div><div class="row-name">bank.example.ru</div><div class="row-sub">+7 ··· 42 18</div></div>
-              <div class="row-meta"><div class="bars mid"><b class="f"></b><b class="f"></b><b></b><b></b></div><div class="lv" data-i18n="mock.medium">Средний</div></div>
-            </div>
-            <div class="row">
+              <span class="row-txt"><span class="row-name">bank.example.ru</span><span class="row-sub">+7 ··· 42 18</span></span>
+              <span class="row-meta"><span class="bars mid"><b class="f"></b><b class="f"></b><b></b><b></b></span><span class="lv" data-i18n="mock.medium">Средний</span></span>
+            </button>
+            <button type="button" class="row">
               <span class="avatar av-4">S</span>
-              <div><div class="row-name">store.example.com</div><div class="row-sub">nick_2026</div></div>
-              <div class="row-meta"><div class="bars"><b class="f"></b><b class="f"></b><b class="f"></b><b></b></div><div class="lv" data-i18n="mock.high">Высокий</div></div>
-            </div>
+              <span class="row-txt"><span class="row-name">store.example.com</span><span class="row-sub">nick_2026</span></span>
+              <span class="row-meta"><span class="bars"><b class="f"></b><b class="f"></b><b class="f"></b><b></b></span><span class="lv" data-i18n="mock.high">Высокий</span></span>
+            </button>
+            <div class="mock-empty" id="mockEmpty" hidden data-i18n="mock.empty">Ничего не найдено</div>
           </div>
         </div>
         <div class="mock-foot" aria-hidden="true">
@@ -2457,6 +2476,11 @@ multipass.exe
       var ak = arias[a].getAttribute("data-i18n-aria");
       if (d[ak] != null) arias[a].setAttribute("aria-label", d[ak]);
     }
+    var titles = document.querySelectorAll("[data-i18n-title]");
+    for (var tt = 0; tt < titles.length; tt++) {
+      var tk = titles[tt].getAttribute("data-i18n-title");
+      if (d[tk] != null) titles[tt].setAttribute("title", d[tk]);
+    }
     var btn = document.getElementById("langBtn");
     if (btn) btn.setAttribute("aria-label", d["lang.btn"] || "");
     var lbl = document.getElementById("langLabel");
@@ -2732,22 +2756,52 @@ multipass.exe
     }
   })();
 
-  /* typewriter in the mock search field */
-  var mockSearchEl = document.querySelector('[data-i18n="mock.search"]');
+  /* interactive mock window: typewriter search, live filter, row selection, side buttons */
+  var mockSearchEl = document.getElementById("mockSearch");
+  var mockMainEl = document.querySelector(".mock-main");
+  var mockEmptyEl = document.getElementById("mockEmpty");
   var mockTypeTimer = null;
+  var mockTypePaused = false;
+  function mockRows() {
+    return mockMainEl ? mockMainEl.querySelectorAll(".row") : [];
+  }
+  function mockSelectRow(row) {
+    var rows = mockRows();
+    for (var i = 0; i < rows.length; i++) {
+      var on = rows[i] === row;
+      rows[i].classList.toggle("hi", on);
+      if (on) rows[i].setAttribute("aria-current", "true"); else rows[i].removeAttribute("aria-current");
+    }
+  }
+  function mockApplyFilter() {
+    var q = (mockSearchEl && mockSearchEl.value ? mockSearchEl.value : "").trim().toLowerCase();
+    var rows = mockRows();
+    var shown = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var txt = (rows[i].textContent || "").toLowerCase();
+      var ok = !q || txt.indexOf(q) >= 0;
+      rows[i].hidden = !ok;
+      if (ok) shown++;
+    }
+    if (mockEmptyEl) mockEmptyEl.hidden = shown > 0;
+  }
   function mockTypeRestart() {
     if (!mockSearchEl) return;
-    if (mockTypeTimer) clearTimeout(mockTypeTimer);
-    var placeholder = t("mock.search");
-    mockSearchEl.textContent = placeholder;
+    if (mockTypeTimer) { clearTimeout(mockTypeTimer); mockTypeTimer = null; }
+    mockSearchEl.setAttribute("placeholder", t("mock.search"));
+    if (mockTypePaused) { mockApplyFilter(); return; }
+    mockSearchEl.value = "";
+    mockApplyFilter();
     if (reduceMotion) return;
     var examples = ["github.com", "bank.example.ru", "mail.example.com", "store.example.com"];
     var ci = 0, pos = 0, dir = 1;
     function step() {
+      if (mockTypePaused) return;
       var word = examples[ci % examples.length];
       if (dir > 0) {
         pos++;
-        mockSearchEl.textContent = word.slice(0, pos);
+        mockSearchEl.value = word.slice(0, pos);
+        mockApplyFilter();
         if (pos >= word.length) {
           dir = -1;
           mockTypeTimer = setTimeout(step, 1500);
@@ -2756,18 +2810,85 @@ multipass.exe
         mockTypeTimer = setTimeout(step, 75 + Math.random() * 55);
       } else {
         pos--;
+        mockSearchEl.value = pos > 0 ? word.slice(0, pos) : "";
+        mockApplyFilter();
         if (pos <= 0) {
-          mockSearchEl.textContent = placeholder;
           ci++;
           dir = 1;
           mockTypeTimer = setTimeout(step, 1900);
           return;
         }
-        mockSearchEl.textContent = word.slice(0, pos);
         mockTypeTimer = setTimeout(step, 38);
       }
     }
     mockTypeTimer = setTimeout(step, 1500);
+  }
+  if (mockSearchEl) {
+    mockSearchEl.addEventListener("focus", function () {
+      mockTypePaused = true;
+      if (mockTypeTimer) { clearTimeout(mockTypeTimer); mockTypeTimer = null; }
+    });
+    mockSearchEl.addEventListener("input", function () {
+      mockTypePaused = true;
+      if (mockTypeTimer) { clearTimeout(mockTypeTimer); mockTypeTimer = null; }
+      mockApplyFilter();
+    });
+    mockSearchEl.addEventListener("blur", function () {
+      if (!mockSearchEl.value) { mockTypePaused = false; mockTypeRestart(); }
+    });
+  }
+  if (mockMainEl) {
+    mockMainEl.addEventListener("click", function (e) {
+      var el = e.target;
+      while (el && el !== mockMainEl && (!el.classList || !el.classList.contains("row"))) el = el.parentNode;
+      if (el && el !== mockMainEl) mockSelectRow(el);
+    });
+  }
+  var mockAddPool = [
+    ["vk.com", "nick_2026", "av-2", "V"],
+    ["yandex.ru", "nick@example.com", "av-3", "Y"],
+    ["telegram.org", "+7 ··· 55 21", "av-4", "T"],
+    ["ozon.ru", "nick_2026", "av-1", "O"],
+    ["sberbank.ru", "nick@example.com", "av-2", "S"],
+    ["drive.google.com", "nick@example.com", "av-3", "G"]
+  ];
+  var mockAddIdx = 0;
+  function mockAddRow() {
+    if (!mockMainEl) return;
+    var it = mockAddPool[mockAddIdx % mockAddPool.length];
+    mockAddIdx++;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "row";
+    b.innerHTML = '<span class="avatar ' + it[2] + '">' + it[3] + '</span>' +
+      '<span class="row-txt"><span class="row-name">' + it[0] + '</span><span class="row-sub">' + it[1] + '</span></span>' +
+      '<span class="row-meta"><span class="bars"><b class="f"></b><b class="f"></b><b class="f"></b><b></b></span><span class="lv"></span></span>';
+    b.querySelector(".lv").textContent = t("mock.high");
+    if (mockEmptyEl) mockMainEl.insertBefore(b, mockEmptyEl); else mockMainEl.appendChild(b);
+    mockSelectRow(b);
+    mockApplyFilter();
+  }
+  var mockActs = document.querySelectorAll("[data-mock-act]");
+  for (var mi = 0; mi < mockActs.length; mi++) {
+    mockActs[mi].addEventListener("click", function () {
+      var act = this.getAttribute("data-mock-act");
+      if (act === "add") {
+        mockAddRow();
+      } else if (act === "theme") {
+        var chips = document.querySelectorAll("[data-theme-btn]");
+        if (!chips.length) return;
+        var idx = -1;
+        for (var j = 0; j < chips.length; j++) {
+          if (chips[j].getAttribute("aria-pressed") === "true") { idx = j; break; }
+        }
+        chips[(idx + 1) % chips.length].click();
+      } else if (act === "list") {
+        if (mockSearchEl) mockSearchEl.value = "";
+        mockTypePaused = false;
+        mockApplyFilter();
+        mockTypeRestart();
+      }
+    });
   }
   mockTypeRestart();
 
@@ -3070,7 +3191,7 @@ multipass.exe
   })();
 
   /* ---------- MultiPass 1.2.2 ---------- */
-  var S122_TEXT = {"ru": {"hero.upd": "1.2.2 — техническое обновление безопасности: AES-256-GCM, зашифрованные метаданные и HTTPS WebDAV.", "gcm.t": "Криптография — AES-256-GCM", "gcm.d": "Собственная криптосхема заменена на AES-256-GCM из библиотеки cryptography; ключ выводится через scrypt (N=2^17, r=8, p=1, maxmem 256 МБ). Формат MPV4 / MPX4 / MPJ3 хранит параметры KDF в заголовке и аутентифицирует их как associated data; старые форматы v3/v2 читаются и мигрируют автоматически. Мастер-пароль — не короче 10 символов с оценкой zxcvbn ≥ 3 (GUI и CLI).", "meta.t": "Личные данные — в зашифрованном сейфе", "meta.d": "Имя пользователя, настройки синхронизации, профили генератора, автоблокировка, буфер, горячие клавиши, автозапуск и напоминания хранятся в зашифрованных метаданных data/multipass.dat. data/settings.json содержит только язык, тему и новогодний режим, data/name.txt больше не создаётся, а data/security.json шифруется AES-256-GCM ключом от MachineGuid / machine-id; попытки входа ограничиваются и в CLI.", "net.t": "Синхронизация и сеть", "net.d": "WebDAV работает только по HTTPS с проверкой сертификатов, пароль хранится в Windows Credential Manager / Linux Secret Service. Конфликты не перезаписываются молча: проигравшая версия сохраняется в multipass.conflict-*.dat; для WebDAV используются ETag/If-Match, If-Unmodified-Since и If-None-Match.", "l10n.t": "Буфер, автоввод и локализация", "l10n.d": "При копировании пароля буфер помечается как исключённый из истории и мониторинга (Win+V); автоввод разрешён только в окнах браузеров; импорт XML через defusedxml с лимитом 50 МБ; CSP в web/index.html. Полностью переведены 249 языков, для 7 редких (jam, la, mni, ndc, tk, yo, mni-Mtei) — английский fallback.", "ch.vk": "VK Видео", "nav.channels": "Каналы", "ch.eyebrow": "Каналы", "ch.h2": "Новости и видео о проекте", "ch.sub": "Как развивается MultiPass, что нового в версиях и как всё настроить — в каналах проекта.", "ch.vk.d": "Видеообзоры, новости версий и демонстрации возможностей.", "ch.max.d": "Короткие новости, анонсы обновлений и ответы на вопросы.", "ch.go": "Перейти в канал"}, "en": {"hero.upd": "1.2.2 is a technical security update: AES-256-GCM, encrypted metadata and HTTPS WebDAV.", "gcm.t": "Cryptography — AES-256-GCM", "gcm.d": "The custom crypto scheme is replaced by AES-256-GCM from the cryptography library; the key is derived with scrypt (N=2^17, r=8, p=1, maxmem 256 MB). The MPV4 / MPX4 / MPJ3 format stores KDF parameters in the header and authenticates them as associated data; older v3/v2 formats are read and migrate automatically. Master password — at least 10 characters with a zxcvbn score ≥ 3 (GUI and CLI).", "meta.t": "Personal data stays in the encrypted vault", "meta.d": "User name, sync settings, generator profiles, auto-lock, clipboard, hotkeys, autostart and reminders live in the encrypted metadata of data/multipass.dat. data/settings.json holds only language, theme and New Year mode, data/name.txt is no longer created, and data/security.json is encrypted with AES-256-GCM using a key from MachineGuid / machine-id; login attempts are limited in the CLI too.", "net.t": "Sync and network", "net.d": "WebDAV works over HTTPS only with certificate verification, and the password is kept in Windows Credential Manager / Linux Secret Service. Conflicts are never overwritten silently: the losing version is saved to multipass.conflict-*.dat; ETag/If-Match, If-Unmodified-Since and If-None-Match are used for WebDAV.", "l10n.t": "Clipboard, auto-type and localization", "l10n.d": "Copying a password marks the clipboard to be excluded from history and monitoring (Win+V); auto-type is allowed only in browser windows; XML import uses defusedxml with a 50 MB limit; CSP is set in web/index.html. 249 languages are fully translated, 7 rare ones (jam, la, mni, ndc, tk, yo, mni-Mtei) fall back to English.", "ch.vk": "VK Video", "nav.channels": "Channels", "ch.eyebrow": "Channels", "ch.h2": "Project news and videos", "ch.sub": "How MultiPass is evolving, what is new in each release and how to set everything up — in the project channels.", "ch.vk.d": "Video reviews, release news and feature demos.", "ch.max.d": "Short news, update announcements and answers to questions.", "ch.go": "Open the channel"}, "de": {"hero.upd": "1.2.2 ist ein technisches Sicherheitsupdate: AES-256-GCM, verschlüsselte Metadaten und HTTPS-WebDAV.", "gcm.t": "Kryptografie — AES-256-GCM", "gcm.d": "Die eigene Kryptoschaltung wurde durch AES-256-GCM aus der Bibliothek cryptography ersetzt; der Schlüssel wird per scrypt abgeleitet (N=2^17, r=8, p=1, maxmem 256 MB). Das Format MPV4 / MPX4 / MPJ3 speichert KDF-Parameter im Header und authentifiziert sie als Associated Data; ältere Formate v3/v2 werden gelesen und migrieren automatisch. Master-Passwort — mindestens 10 Zeichen mit zxcvbn ≥ 3 (GUI und CLI).", "meta.t": "Persönliche Daten im verschlüsselten Tresor", "meta.d": "Benutzername, Synchronisierungsoptionen, Generatorprofile, Autosperre, Zwischenablage, Hotkeys, Autostart und Erinnerungen liegen in den verschlüsselten Metadaten von data/multipass.dat. data/settings.json enthält nur Sprache, Thema und Neujahrsmodus, data/name.txt wird nicht mehr erstellt, und data/security.json wird mit AES-256-GCM verschlüsselt (Schlüssel aus MachineGuid / machine-id); Login-Versuche werden auch in der CLI begrenzt.", "net.t": "Synchronisierung und Netzwerk", "net.d": "WebDAV funktioniert nur über HTTPS mit Zertifikatsprüfung; das Passwort liegt im Windows Credential Manager / Linux Secret Service. Konflikte werden nicht mehr still überschrieben: Die verlierende Version wird in multipass.conflict-*.dat gespeichert; für WebDAV werden ETag/If-Match, If-Unmodified-Since und If-None-Match verwendet.", "l10n.t": "Zwischenablage, Auto-Type und Lokalisierung", "l10n.d": "Beim Kopieren eines Passworts wird die Zwischenablage aus Verlauf und Überwachung ausgeschlossen (Win+V); Auto-Type ist nur in Browserfenstern erlaubt; XML-Import über defusedxml mit 50-MB-Limit; CSP in web/index.html. 249 Sprachen sind vollständig übersetzt, 7 seltene (jam, la, mni, ndc, tk, yo, mni-Mtei) fallen auf Englisch zurück.", "ch.vk": "VK Video", "nav.channels": "Kanäle", "ch.eyebrow": "Kanäle", "ch.h2": "Neuigkeiten und Videos zum Projekt", "ch.sub": "Wie sich MultiPass entwickelt, was in den Versionen neu ist und wie man alles einrichtet — in den Projektkanälen.", "ch.vk.d": "Videorezensionen, Versionsneuigkeiten und Funktionsdemos.", "ch.max.d": "Kurze Neuigkeiten, Update-Ankündigungen und Antworten auf Fragen.", "ch.go": "Zum Kanal"}, "fr": {"hero.upd": "1.2.2 est une mise à jour technique de sécurité : AES-256-GCM, métadonnées chiffrées et WebDAV HTTPS.", "gcm.t": "Cryptographie — AES-256-GCM", "gcm.d": "Le schéma maison est remplacé par AES-256-GCM de la bibliothèque cryptography ; la clé est dérivée par scrypt (N=2^17, r=8, p=1, maxmem 256 Mo). Le format MPV4 / MPX4 / MPJ3 stocke les paramètres KDF dans l'en-tête et les authentifie comme associated data ; les anciens formats v3/v2 sont lus et migrent automatiquement. Mot de passe maître — au moins 10 caractères avec zxcvbn ≥ 3 (GUI et CLI).", "meta.t": "Vos données dans le coffre chiffré", "meta.d": "Nom d'utilisateur, réglages de synchronisation, profils du générateur, verrouillage automatique, presse-papiers, raccourcis, démarrage automatique et rappels sont dans les métadonnées chiffrées de data/multipass.dat. data/settings.json ne garde que la langue, le thème et le mode Nouvel An, data/name.txt n'est plus créé, et data/security.json est chiffré en AES-256-GCM avec une clé issue de MachineGuid / machine-id ; les tentatives de connexion sont limitées aussi dans la CLI.", "net.t": "Synchronisation et réseau", "net.d": "WebDAV fonctionne uniquement en HTTPS avec vérification des certificats ; le mot de passe est dans Windows Credential Manager / Linux Secret Service. Les conflits ne sont plus écrasés en silence : la version perdante est enregistrée dans multipass.conflict-*.dat ; ETag/If-Match, If-Unmodified-Since et If-None-Match sont utilisés pour WebDAV.", "l10n.t": "Presse-papiers, auto-saisie et localisation", "l10n.d": "Quand un mot de passe est copié, le presse-papiers est exclu de l'historique et de la surveillance (Win+V) ; l'auto-saisie n'est autorisée que dans les navigateurs ; import XML via defusedxml avec limite de 50 Mo ; CSP dans web/index.html. 249 langues sont entièrement traduites, 7 rares (jam, la, mni, ndc, tk, yo, mni-Mtei) retombent sur l'anglais.", "ch.vk": "VK Video", "nav.channels": "Chaînes", "ch.eyebrow": "Chaînes", "ch.h2": "Actualités et vidéos du projet", "ch.sub": "Comment évolue MultiPass, ce qui est nouveau dans chaque version et comment tout configurer — dans les chaînes du projet.", "ch.vk.d": "Des vidéos, les nouveautés des versions et des démonstrations de fonctions.", "ch.max.d": "Des nouvelles courtes, des annonces de mises à jour et des réponses aux questions.", "ch.go": "Ouvrir la chaîne"}, "es": {"hero.upd": "1.2.2 es una actualización técnica de seguridad: AES-256-GCM, metadatos cifrados y WebDAV HTTPS.", "gcm.t": "Criptografía — AES-256-GCM", "gcm.d": "El esquema propio se sustituye por AES-256-GCM de la biblioteca cryptography; la clave se deriva con scrypt (N=2^17, r=8, p=1, maxmem 256 MB). El formato MPV4 / MPX4 / MPJ3 guarda los parámetros KDF en la cabecera y los autentica como associated data; los formatos v3/v2 antiguos se leen y migran automáticamente. Contraseña maestra — al menos 10 caracteres con zxcvbn ≥ 3 (GUI y CLI).", "meta.t": "Tus datos en la cámara cifrada", "meta.d": "Nombre de usuario, ajustes de sincronización, perfiles del generador, autobloqueo, portapapeles, atajos, inicio automático y recordatorios viven en los metadatos cifrados de data/multipass.dat. data/settings.json solo guarda idioma, tema y modo Año Nuevo, data/name.txt ya no se crea, y data/security.json se cifra con AES-256-GCM usando una clave de MachineGuid / machine-id; los intentos de inicio también se limitan en la CLI.", "net.t": "Sincronización y red", "net.d": "WebDAV solo funciona por HTTPS con verificación de certificados; la contraseña está en Windows Credential Manager / Linux Secret Service. Los conflictos ya no se sobrescriben en silencio: la versión perdedora se guarda en multipass.conflict-*.dat; para WebDAV se usan ETag/If-Match, If-Unmodified-Since e If-None-Match.", "l10n.t": "Portapapeles, autoescritura y localización", "l10n.d": "Al copiar una contraseña, el portapapeles se excluye del historial y de la monitorización (Win+V); la autoescritura solo se permite en ventanas de navegador; importación XML con defusedxml y límite de 50 MB; CSP en web/index.html. 249 idiomas están totalmente traducidos; 7 raros (jam, la, mni, ndc, tk, yo, mni-Mtei) usan inglés de respaldo.", "ch.vk": "VK Video", "nav.channels": "Canales", "ch.eyebrow": "Canales", "ch.h2": "Noticias y vídeos del proyecto", "ch.sub": "Cómo evoluciona MultiPass, qué hay de nuevo en cada versión y cómo configurarlo todo — en los canales del proyecto.", "ch.vk.d": "Vídeos, novedades de las versiones y demostraciones de funciones.", "ch.max.d": "Noticias breves, anuncios de actualizaciones y respuestas a preguntas.", "ch.go": "Ir al canal"}, "pt": {"hero.upd": "1.2.2 é uma atualização técnica de segurança: AES-256-GCM, metadados criptografados e WebDAV HTTPS.", "gcm.t": "Criptografia — AES-256-GCM", "gcm.d": "O esquema próprio foi substituído por AES-256-GCM da biblioteca cryptography; a chave é derivada com scrypt (N=2^17, r=8, p=1, maxmem 256 MB). O formato MPV4 / MPX4 / MPJ3 guarda os parâmetros KDF no cabeçalho e os autentica como associated data; formatos antigos v3/v2 são lidos e migram automaticamente. Senha mestra — pelo menos 10 caracteres com zxcvbn ≥ 3 (GUI e CLI).", "meta.t": "Seus dados no cofre criptografado", "meta.d": "Nome de usuário, configurações de sincronização, perfis do gerador, bloqueio automático, área de transferência, atalhos, inicialização automática e lembretes ficam nos metadados criptografados de data/multipass.dat. data/settings.json guarda apenas idioma, tema e modo Ano-Novo, data/name.txt não é mais criado, e data/security.json é criptografado com AES-256-GCM usando uma chave de MachineGuid / machine-id; tentativas de login também são limitadas na CLI.", "net.t": "Sincronização e rede", "net.d": "O WebDAV funciona só por HTTPS com verificação de certificados; a senha fica no Windows Credential Manager / Linux Secret Service. Conflitos não são mais sobrescritos em silêncio: a versão perdedora é salva em multipass.conflict-*.dat; para WebDAV são usados ETag/If-Match, If-Unmodified-Since e If-None-Match.", "l10n.t": "Área de transferência, preenchimento automático e localização", "l10n.d": "Ao copiar uma senha, a área de transferência é excluída do histórico e do monitoramento (Win+V); o preenchimento automático é permitido só em janelas de navegador; importação XML com defusedxml e limite de 50 MB; CSP em web/index.html. 249 idiomas estão totalmente traduzidos; 7 raros (jam, la, mni, ndc, tk, yo, mni-Mtei) usam inglês como fallback.", "ch.vk": "VK Video", "nav.channels": "Canais", "ch.eyebrow": "Canais", "ch.h2": "Novidades e vídeos do projeto", "ch.sub": "Como o MultiPass evolui, o que há de novo em cada versão e como configurar tudo — nos canais do projeto.", "ch.vk.d": "Vídeos, novidades das versões e demonstrações de recursos.", "ch.max.d": "Notícias curtas, anúncios de atualizações e respostas a perguntas.", "ch.go": "Abrir o canal"}, "zh": {"hero.upd": "1.2.2 是技术安全更新：AES-256-GCM、加密元数据和 HTTPS WebDAV。", "gcm.t": "加密算法 — AES-256-GCM", "gcm.d": "自研加密方案已替换为 cryptography 库的 AES-256-GCM；密钥用 scrypt 派生（N=2^17, r=8, p=1, maxmem 256 MB）。MPV4 / MPX4 / MPJ3 格式把 KDF 参数写入文件头并作为 associated data 认证；旧格式 v3/v2 可读取并自动迁移。主密码至少 10 个字符且 zxcvbn ≥ 3（GUI 和 CLI）。", "meta.t": "个人数据放入加密保险库", "meta.d": "用户名、同步设置、生成器配置、自动锁定、剪贴板、快捷键、自启动和提醒都保存在 data/multipass.dat 的加密元数据中。data/settings.json 只保留语言、主题和新年模式，data/name.txt 不再创建，data/security.json 用 AES-256-GCM 加密（密钥来自 MachineGuid / machine-id）；CLI 也限制登录尝试次数。", "net.t": "同步与网络", "net.d": "WebDAV 仅支持 HTTPS 并校验证书，密码保存在 Windows Credential Manager / Linux Secret Service 中。冲突不再被静默覆盖：失败版本保存为 multipass.conflict-*.dat；WebDAV 使用 ETag/If-Match、If-Unmodified-Since 和 If-None-Match。", "l10n.t": "剪贴板、自动输入与本地化", "l10n.d": "复制密码时，剪贴板会被排除在历史记录和监控之外（Win+V）；自动输入仅在浏览器窗口中进行；XML 导入使用 defusedxml 且限制 50 MB；web/index.html 添加了 CSP。249 种语言已完整翻译，7 种稀有语言（jam, la, mni, ndc, tk, yo, mni-Mtei）回退到英语。", "ch.vk": "VK 视频", "nav.channels": "频道", "ch.eyebrow": "频道", "ch.h2": "项目动态与视频", "ch.sub": "MultiPass 的发展动态、各版本的新功能以及完整的配置方法——都在项目频道中。", "ch.vk.d": "视频评测、版本动态与功能演示。", "ch.max.d": "简短动态、更新预告和常见问题解答。", "ch.go": "前往频道"}, "ja": {"hero.upd": "1.2.2 はテクニカル セキュリティ アップデートです：AES-256-GCM、暗号化メタデータ、HTTPS WebDAV。", "gcm.t": "暗号技術 — AES-256-GCM", "gcm.d": "独自の暗号方式を cryptography ライブラリの AES-256-GCM に置き換えました。鍵は scrypt で導出（N=2^17, r=8, p=1, maxmem 256 MB）。MPV4 / MPX4 / MPJ3 形式は KDF パラメーターをヘッダーに保存し associated data として認証します。旧形式 v3/v2 は読み込まれて自動で移行されます。マスター パスワードは 10 文字以上かつ zxcvbn ≥ 3（GUI と CLI）。", "meta.t": "個人データは暗号化された保管庫の中に", "meta.d": "ユーザー名、同期設定、ジェネレーターのプロファイル、自動ロック、クリップボード、ホットキー、自動起動、リマインダーは data/multipass.dat の暗号化メタデータに保存されます。data/settings.json には言語・テーマ・ニューイヤー モードのみ、data/name.txt は作成されなくなり、data/security.json は MachineGuid / machine-id から派生した鍵で AES-256-GCM 暗号化されます。ログイン試行は CLI でも制限されます。", "net.t": "同期とネットワーク", "net.d": "WebDAV は HTTPS と証明書検証のみに対応し、パスワードは Windows Credential Manager / Linux Secret Service に保管されます。競合は黙って上書きされず、負けた側のバージョンは multipass.conflict-*.dat に保存されます。WebDAV には ETag/If-Match、If-Unmodified-Since、If-None-Match を使用します。", "l10n.t": "クリップボード、自動入力、多言語対応", "l10n.d": "パスワードをコピーすると、クリップボードは履歴と監視から除外されます（Win+V）。自動入力はブラウザー画面でのみ許可。XML インポートは defusedxml と 50 MB の上限付き。web/index.html に CSP を追加。249 言語が完全に翻訳され、7 つの希少言語（jam, la, mni, ndc, tk, yo, mni-Mtei）は英語にフォールバックします。", "ch.vk": "VK ビデオ", "nav.channels": "チャンネル", "ch.eyebrow": "チャンネル", "ch.h2": "プロジェクトのニュースと動画", "ch.sub": "MultiPass の開発の様子、各バージョンの新機能、設定方法をプロジェクトのチャンネルで紹介しています。", "ch.vk.d": "動画レビュー、バージョンの新着情報、機能のデモ。", "ch.max.d": "短いニュース、アップデートのお知らせ、質問への回答。", "ch.go": "チャンネルへ"}};
+  var S122_TEXT = {"ru": {"hero.upd": "1.2.2 — техническое обновление безопасности: AES-256-GCM, зашифрованные метаданные и HTTPS WebDAV.", "gcm.t": "Криптография — AES-256-GCM", "gcm.d": "Собственная криптосхема заменена на AES-256-GCM из библиотеки cryptography; ключ выводится через scrypt (N=2^17, r=8, p=1, maxmem 256 МБ). Формат MPV4 / MPX4 / MPJ3 хранит параметры KDF в заголовке и аутентифицирует их как associated data; старые форматы v3/v2 читаются и мигрируют автоматически. Мастер-пароль — не короче 10 символов с оценкой zxcvbn ≥ 3 (GUI и CLI).", "meta.t": "Личные данные — в зашифрованном сейфе", "meta.d": "Имя пользователя, настройки синхронизации, профили генератора, автоблокировка, буфер, горячие клавиши, автозапуск и напоминания хранятся в зашифрованных метаданных data/multipass.dat. data/settings.json содержит только язык, тему и новогодний режим, data/name.txt больше не создаётся, а data/security.json шифруется AES-256-GCM ключом от MachineGuid / machine-id; попытки входа ограничиваются и в CLI.", "net.t": "Синхронизация и сеть", "net.d": "WebDAV работает только по HTTPS с проверкой сертификатов, пароль хранится в Windows Credential Manager / Linux Secret Service. Конфликты не перезаписываются молча: проигравшая версия сохраняется в multipass.conflict-*.dat; для WebDAV используются ETag/If-Match, If-Unmodified-Since и If-None-Match.", "l10n.t": "Буфер, автоввод и локализация", "l10n.d": "При копировании пароля буфер помечается как исключённый из истории и мониторинга (Win+V); автоввод разрешён только в окнах браузеров; импорт XML через defusedxml с лимитом 50 МБ; CSP в web/index.html. Полностью переведены 249 языков, для 7 редких (jam, la, mni, ndc, tk, yo, mni-Mtei) — английский fallback.", "ch.vk": "VK Видео", "nav.channels": "Каналы", "ch.eyebrow": "Каналы", "ch.h2": "Новости и видео о проекте", "ch.sub": "Как развивается MultiPass, что нового в версиях и как всё настроить — в каналах проекта.", "ch.vk.d": "Видеообзоры, новости версий и демонстрации возможностей.", "ch.max.d": "Короткие новости, анонсы обновлений и ответы на вопросы.", "ch.go": "Перейти в канал", "mock.tabAll": "Хранилище", "mock.tabAdd": "Добавить запись", "mock.tabTheme": "Сменить тему", "mock.empty": "Ничего не найдено"}, "en": {"hero.upd": "1.2.2 is a technical security update: AES-256-GCM, encrypted metadata and HTTPS WebDAV.", "gcm.t": "Cryptography — AES-256-GCM", "gcm.d": "The custom crypto scheme is replaced by AES-256-GCM from the cryptography library; the key is derived with scrypt (N=2^17, r=8, p=1, maxmem 256 MB). The MPV4 / MPX4 / MPJ3 format stores KDF parameters in the header and authenticates them as associated data; older v3/v2 formats are read and migrate automatically. Master password — at least 10 characters with a zxcvbn score ≥ 3 (GUI and CLI).", "meta.t": "Personal data stays in the encrypted vault", "meta.d": "User name, sync settings, generator profiles, auto-lock, clipboard, hotkeys, autostart and reminders live in the encrypted metadata of data/multipass.dat. data/settings.json holds only language, theme and New Year mode, data/name.txt is no longer created, and data/security.json is encrypted with AES-256-GCM using a key from MachineGuid / machine-id; login attempts are limited in the CLI too.", "net.t": "Sync and network", "net.d": "WebDAV works over HTTPS only with certificate verification, and the password is kept in Windows Credential Manager / Linux Secret Service. Conflicts are never overwritten silently: the losing version is saved to multipass.conflict-*.dat; ETag/If-Match, If-Unmodified-Since and If-None-Match are used for WebDAV.", "l10n.t": "Clipboard, auto-type and localization", "l10n.d": "Copying a password marks the clipboard to be excluded from history and monitoring (Win+V); auto-type is allowed only in browser windows; XML import uses defusedxml with a 50 MB limit; CSP is set in web/index.html. 249 languages are fully translated, 7 rare ones (jam, la, mni, ndc, tk, yo, mni-Mtei) fall back to English.", "ch.vk": "VK Video", "nav.channels": "Channels", "ch.eyebrow": "Channels", "ch.h2": "Project news and videos", "ch.sub": "How MultiPass is evolving, what is new in each release and how to set everything up — in the project channels.", "ch.vk.d": "Video reviews, release news and feature demos.", "ch.max.d": "Short news, update announcements and answers to questions.", "ch.go": "Open the channel", "mock.tabAll": "Vault", "mock.tabAdd": "Add entry", "mock.tabTheme": "Change theme", "mock.empty": "Nothing found"}, "de": {"hero.upd": "1.2.2 ist ein technisches Sicherheitsupdate: AES-256-GCM, verschlüsselte Metadaten und HTTPS-WebDAV.", "gcm.t": "Kryptografie — AES-256-GCM", "gcm.d": "Die eigene Kryptoschaltung wurde durch AES-256-GCM aus der Bibliothek cryptography ersetzt; der Schlüssel wird per scrypt abgeleitet (N=2^17, r=8, p=1, maxmem 256 MB). Das Format MPV4 / MPX4 / MPJ3 speichert KDF-Parameter im Header und authentifiziert sie als Associated Data; ältere Formate v3/v2 werden gelesen und migrieren automatisch. Master-Passwort — mindestens 10 Zeichen mit zxcvbn ≥ 3 (GUI und CLI).", "meta.t": "Persönliche Daten im verschlüsselten Tresor", "meta.d": "Benutzername, Synchronisierungsoptionen, Generatorprofile, Autosperre, Zwischenablage, Hotkeys, Autostart und Erinnerungen liegen in den verschlüsselten Metadaten von data/multipass.dat. data/settings.json enthält nur Sprache, Thema und Neujahrsmodus, data/name.txt wird nicht mehr erstellt, und data/security.json wird mit AES-256-GCM verschlüsselt (Schlüssel aus MachineGuid / machine-id); Login-Versuche werden auch in der CLI begrenzt.", "net.t": "Synchronisierung und Netzwerk", "net.d": "WebDAV funktioniert nur über HTTPS mit Zertifikatsprüfung; das Passwort liegt im Windows Credential Manager / Linux Secret Service. Konflikte werden nicht mehr still überschrieben: Die verlierende Version wird in multipass.conflict-*.dat gespeichert; für WebDAV werden ETag/If-Match, If-Unmodified-Since und If-None-Match verwendet.", "l10n.t": "Zwischenablage, Auto-Type und Lokalisierung", "l10n.d": "Beim Kopieren eines Passworts wird die Zwischenablage aus Verlauf und Überwachung ausgeschlossen (Win+V); Auto-Type ist nur in Browserfenstern erlaubt; XML-Import über defusedxml mit 50-MB-Limit; CSP in web/index.html. 249 Sprachen sind vollständig übersetzt, 7 seltene (jam, la, mni, ndc, tk, yo, mni-Mtei) fallen auf Englisch zurück.", "ch.vk": "VK Video", "nav.channels": "Kanäle", "ch.eyebrow": "Kanäle", "ch.h2": "Neuigkeiten und Videos zum Projekt", "ch.sub": "Wie sich MultiPass entwickelt, was in den Versionen neu ist und wie man alles einrichtet — in den Projektkanälen.", "ch.vk.d": "Videorezensionen, Versionsneuigkeiten und Funktionsdemos.", "ch.max.d": "Kurze Neuigkeiten, Update-Ankündigungen und Antworten auf Fragen.", "ch.go": "Zum Kanal", "mock.tabAll": "Tresor", "mock.tabAdd": "Eintrag hinzufügen", "mock.tabTheme": "Theme wechseln", "mock.empty": "Nichts gefunden"}, "fr": {"hero.upd": "1.2.2 est une mise à jour technique de sécurité : AES-256-GCM, métadonnées chiffrées et WebDAV HTTPS.", "gcm.t": "Cryptographie — AES-256-GCM", "gcm.d": "Le schéma maison est remplacé par AES-256-GCM de la bibliothèque cryptography ; la clé est dérivée par scrypt (N=2^17, r=8, p=1, maxmem 256 Mo). Le format MPV4 / MPX4 / MPJ3 stocke les paramètres KDF dans l'en-tête et les authentifie comme associated data ; les anciens formats v3/v2 sont lus et migrent automatiquement. Mot de passe maître — au moins 10 caractères avec zxcvbn ≥ 3 (GUI et CLI).", "meta.t": "Vos données dans le coffre chiffré", "meta.d": "Nom d'utilisateur, réglages de synchronisation, profils du générateur, verrouillage automatique, presse-papiers, raccourcis, démarrage automatique et rappels sont dans les métadonnées chiffrées de data/multipass.dat. data/settings.json ne garde que la langue, le thème et le mode Nouvel An, data/name.txt n'est plus créé, et data/security.json est chiffré en AES-256-GCM avec une clé issue de MachineGuid / machine-id ; les tentatives de connexion sont limitées aussi dans la CLI.", "net.t": "Synchronisation et réseau", "net.d": "WebDAV fonctionne uniquement en HTTPS avec vérification des certificats ; le mot de passe est dans Windows Credential Manager / Linux Secret Service. Les conflits ne sont plus écrasés en silence : la version perdante est enregistrée dans multipass.conflict-*.dat ; ETag/If-Match, If-Unmodified-Since et If-None-Match sont utilisés pour WebDAV.", "l10n.t": "Presse-papiers, auto-saisie et localisation", "l10n.d": "Quand un mot de passe est copié, le presse-papiers est exclu de l'historique et de la surveillance (Win+V) ; l'auto-saisie n'est autorisée que dans les navigateurs ; import XML via defusedxml avec limite de 50 Mo ; CSP dans web/index.html. 249 langues sont entièrement traduites, 7 rares (jam, la, mni, ndc, tk, yo, mni-Mtei) retombent sur l'anglais.", "ch.vk": "VK Video", "nav.channels": "Chaînes", "ch.eyebrow": "Chaînes", "ch.h2": "Actualités et vidéos du projet", "ch.sub": "Comment évolue MultiPass, ce qui est nouveau dans chaque version et comment tout configurer — dans les chaînes du projet.", "ch.vk.d": "Des vidéos, les nouveautés des versions et des démonstrations de fonctions.", "ch.max.d": "Des nouvelles courtes, des annonces de mises à jour et des réponses aux questions.", "ch.go": "Ouvrir la chaîne", "mock.tabAll": "Coffre", "mock.tabAdd": "Ajouter une entrée", "mock.tabTheme": "Changer de thème", "mock.empty": "Aucun résultat"}, "es": {"hero.upd": "1.2.2 es una actualización técnica de seguridad: AES-256-GCM, metadatos cifrados y WebDAV HTTPS.", "gcm.t": "Criptografía — AES-256-GCM", "gcm.d": "El esquema propio se sustituye por AES-256-GCM de la biblioteca cryptography; la clave se deriva con scrypt (N=2^17, r=8, p=1, maxmem 256 MB). El formato MPV4 / MPX4 / MPJ3 guarda los parámetros KDF en la cabecera y los autentica como associated data; los formatos v3/v2 antiguos se leen y migran automáticamente. Contraseña maestra — al menos 10 caracteres con zxcvbn ≥ 3 (GUI y CLI).", "meta.t": "Tus datos en la cámara cifrada", "meta.d": "Nombre de usuario, ajustes de sincronización, perfiles del generador, autobloqueo, portapapeles, atajos, inicio automático y recordatorios viven en los metadatos cifrados de data/multipass.dat. data/settings.json solo guarda idioma, tema y modo Año Nuevo, data/name.txt ya no se crea, y data/security.json se cifra con AES-256-GCM usando una clave de MachineGuid / machine-id; los intentos de inicio también se limitan en la CLI.", "net.t": "Sincronización y red", "net.d": "WebDAV solo funciona por HTTPS con verificación de certificados; la contraseña está en Windows Credential Manager / Linux Secret Service. Los conflictos ya no se sobrescriben en silencio: la versión perdedora se guarda en multipass.conflict-*.dat; para WebDAV se usan ETag/If-Match, If-Unmodified-Since e If-None-Match.", "l10n.t": "Portapapeles, autoescritura y localización", "l10n.d": "Al copiar una contraseña, el portapapeles se excluye del historial y de la monitorización (Win+V); la autoescritura solo se permite en ventanas de navegador; importación XML con defusedxml y límite de 50 MB; CSP en web/index.html. 249 idiomas están totalmente traducidos; 7 raros (jam, la, mni, ndc, tk, yo, mni-Mtei) usan inglés de respaldo.", "ch.vk": "VK Video", "nav.channels": "Canales", "ch.eyebrow": "Canales", "ch.h2": "Noticias y vídeos del proyecto", "ch.sub": "Cómo evoluciona MultiPass, qué hay de nuevo en cada versión y cómo configurarlo todo — en los canales del proyecto.", "ch.vk.d": "Vídeos, novedades de las versiones y demostraciones de funciones.", "ch.max.d": "Noticias breves, anuncios de actualizaciones y respuestas a preguntas.", "ch.go": "Ir al canal", "mock.tabAll": "Cámara", "mock.tabAdd": "Añadir entrada", "mock.tabTheme": "Cambiar tema", "mock.empty": "Nada encontrado"}, "pt": {"hero.upd": "1.2.2 é uma atualização técnica de segurança: AES-256-GCM, metadados criptografados e WebDAV HTTPS.", "gcm.t": "Criptografia — AES-256-GCM", "gcm.d": "O esquema próprio foi substituído por AES-256-GCM da biblioteca cryptography; a chave é derivada com scrypt (N=2^17, r=8, p=1, maxmem 256 MB). O formato MPV4 / MPX4 / MPJ3 guarda os parâmetros KDF no cabeçalho e os autentica como associated data; formatos antigos v3/v2 são lidos e migram automaticamente. Senha mestra — pelo menos 10 caracteres com zxcvbn ≥ 3 (GUI e CLI).", "meta.t": "Seus dados no cofre criptografado", "meta.d": "Nome de usuário, configurações de sincronização, perfis do gerador, bloqueio automático, área de transferência, atalhos, inicialização automática e lembretes ficam nos metadados criptografados de data/multipass.dat. data/settings.json guarda apenas idioma, tema e modo Ano-Novo, data/name.txt não é mais criado, e data/security.json é criptografado com AES-256-GCM usando uma chave de MachineGuid / machine-id; tentativas de login também são limitadas na CLI.", "net.t": "Sincronização e rede", "net.d": "O WebDAV funciona só por HTTPS com verificação de certificados; a senha fica no Windows Credential Manager / Linux Secret Service. Conflitos não são mais sobrescritos em silêncio: a versão perdedora é salva em multipass.conflict-*.dat; para WebDAV são usados ETag/If-Match, If-Unmodified-Since e If-None-Match.", "l10n.t": "Área de transferência, preenchimento automático e localização", "l10n.d": "Ao copiar uma senha, a área de transferência é excluída do histórico e do monitoramento (Win+V); o preenchimento automático é permitido só em janelas de navegador; importação XML com defusedxml e limite de 50 MB; CSP em web/index.html. 249 idiomas estão totalmente traduzidos; 7 raros (jam, la, mni, ndc, tk, yo, mni-Mtei) usam inglês como fallback.", "ch.vk": "VK Video", "nav.channels": "Canais", "ch.eyebrow": "Canais", "ch.h2": "Novidades e vídeos do projeto", "ch.sub": "Como o MultiPass evolui, o que há de novo em cada versão e como configurar tudo — nos canais do projeto.", "ch.vk.d": "Vídeos, novidades das versões e demonstrações de recursos.", "ch.max.d": "Notícias curtas, anúncios de atualizações e respostas a perguntas.", "ch.go": "Abrir o canal", "mock.tabAll": "Cofre", "mock.tabAdd": "Adicionar entrada", "mock.tabTheme": "Trocar de tema", "mock.empty": "Nada encontrado"}, "zh": {"hero.upd": "1.2.2 是技术安全更新：AES-256-GCM、加密元数据和 HTTPS WebDAV。", "gcm.t": "加密算法 — AES-256-GCM", "gcm.d": "自研加密方案已替换为 cryptography 库的 AES-256-GCM；密钥用 scrypt 派生（N=2^17, r=8, p=1, maxmem 256 MB）。MPV4 / MPX4 / MPJ3 格式把 KDF 参数写入文件头并作为 associated data 认证；旧格式 v3/v2 可读取并自动迁移。主密码至少 10 个字符且 zxcvbn ≥ 3（GUI 和 CLI）。", "meta.t": "个人数据放入加密保险库", "meta.d": "用户名、同步设置、生成器配置、自动锁定、剪贴板、快捷键、自启动和提醒都保存在 data/multipass.dat 的加密元数据中。data/settings.json 只保留语言、主题和新年模式，data/name.txt 不再创建，data/security.json 用 AES-256-GCM 加密（密钥来自 MachineGuid / machine-id）；CLI 也限制登录尝试次数。", "net.t": "同步与网络", "net.d": "WebDAV 仅支持 HTTPS 并校验证书，密码保存在 Windows Credential Manager / Linux Secret Service 中。冲突不再被静默覆盖：失败版本保存为 multipass.conflict-*.dat；WebDAV 使用 ETag/If-Match、If-Unmodified-Since 和 If-None-Match。", "l10n.t": "剪贴板、自动输入与本地化", "l10n.d": "复制密码时，剪贴板会被排除在历史记录和监控之外（Win+V）；自动输入仅在浏览器窗口中进行；XML 导入使用 defusedxml 且限制 50 MB；web/index.html 添加了 CSP。249 种语言已完整翻译，7 种稀有语言（jam, la, mni, ndc, tk, yo, mni-Mtei）回退到英语。", "ch.vk": "VK 视频", "nav.channels": "频道", "ch.eyebrow": "频道", "ch.h2": "项目动态与视频", "ch.sub": "MultiPass 的发展动态、各版本的新功能以及完整的配置方法——都在项目频道中。", "ch.vk.d": "视频评测、版本动态与功能演示。", "ch.max.d": "简短动态、更新预告和常见问题解答。", "ch.go": "前往频道", "mock.tabAll": "保险库", "mock.tabAdd": "添加记录", "mock.tabTheme": "切换主题", "mock.empty": "未找到匹配项"}, "ja": {"hero.upd": "1.2.2 はテクニカル セキュリティ アップデートです：AES-256-GCM、暗号化メタデータ、HTTPS WebDAV。", "gcm.t": "暗号技術 — AES-256-GCM", "gcm.d": "独自の暗号方式を cryptography ライブラリの AES-256-GCM に置き換えました。鍵は scrypt で導出（N=2^17, r=8, p=1, maxmem 256 MB）。MPV4 / MPX4 / MPJ3 形式は KDF パラメーターをヘッダーに保存し associated data として認証します。旧形式 v3/v2 は読み込まれて自動で移行されます。マスター パスワードは 10 文字以上かつ zxcvbn ≥ 3（GUI と CLI）。", "meta.t": "個人データは暗号化された保管庫の中に", "meta.d": "ユーザー名、同期設定、ジェネレーターのプロファイル、自動ロック、クリップボード、ホットキー、自動起動、リマインダーは data/multipass.dat の暗号化メタデータに保存されます。data/settings.json には言語・テーマ・ニューイヤー モードのみ、data/name.txt は作成されなくなり、data/security.json は MachineGuid / machine-id から派生した鍵で AES-256-GCM 暗号化されます。ログイン試行は CLI でも制限されます。", "net.t": "同期とネットワーク", "net.d": "WebDAV は HTTPS と証明書検証のみに対応し、パスワードは Windows Credential Manager / Linux Secret Service に保管されます。競合は黙って上書きされず、負けた側のバージョンは multipass.conflict-*.dat に保存されます。WebDAV には ETag/If-Match、If-Unmodified-Since、If-None-Match を使用します。", "l10n.t": "クリップボード、自動入力、多言語対応", "l10n.d": "パスワードをコピーすると、クリップボードは履歴と監視から除外されます（Win+V）。自動入力はブラウザー画面でのみ許可。XML インポートは defusedxml と 50 MB の上限付き。web/index.html に CSP を追加。249 言語が完全に翻訳され、7 つの希少言語（jam, la, mni, ndc, tk, yo, mni-Mtei）は英語にフォールバックします。", "ch.vk": "VK ビデオ", "nav.channels": "チャンネル", "ch.eyebrow": "チャンネル", "ch.h2": "プロジェクトのニュースと動画", "ch.sub": "MultiPass の開発の様子、各バージョンの新機能、設定方法をプロジェクトのチャンネルで紹介しています。", "ch.vk.d": "動画レビュー、バージョンの新着情報、機能のデモ。", "ch.max.d": "短いニュース、アップデートのお知らせ、質問への回答。", "ch.go": "チャンネルへ", "mock.tabAll": "保管庫", "mock.tabAdd": "エントリを追加", "mock.tabTheme": "テーマを切り替える", "mock.empty": "見つかりませんでした"}};
   (function () {
     for (var lk in S122_TEXT) {
       if (!I18N[lk]) continue;
