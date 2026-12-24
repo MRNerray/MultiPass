@@ -12,7 +12,9 @@
 
 ---
 
-## What's new in 1.2.2
+## What's new in 1.2.2 — technical security update
+
+**1.2.2 is a technical security update:** stronger cryptography, login protection and private data storage.
 
 - **Cryptography — AES-256-GCM** — the custom crypto scheme is replaced by AES-256-GCM from the `cryptography` library; the key is derived with scrypt (`N=2^17, r=8, p=1`, maxmem 256 MB; vault unlock ≈ 0.36 s). New `MPV4` / `MPX4` / `MPJ3` formats: KDF parameters are written into the header and authenticated as associated data; older v3/v2 formats are still read and migrate automatically on load. `crypto._open` now distinguishes a wrong password, corruption and an unknown format; damaged files are logged to `data/crypto_errors.log`
 - **Master password — at least 10 characters and zxcvbn ≥ 3** — on create, change, reset and export, in both GUI and CLI
