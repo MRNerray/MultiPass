@@ -263,6 +263,6 @@ The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with it
 
 ## License
 
-The project is distributed under the [MIT License](LICENSE).
+The project is distributed under the [GNU GPL v3](LICENSE).
 
 © Critica
