@@ -118,7 +118,7 @@ class UninstallApp(ctk.CTk):
         ctk.CTkLabel(side, text=self.tr("side_subtitle"), font=font(13), text_color=p["MUTED"], justify="left", wraplength=184).place(x=28, y=130)
         self._steps_host = ctk.CTkFrame(side, fg_color="transparent")
         self._steps_host.place(x=28, y=216)
-        ctk.CTkLabel(side, text="MultiPass 1.2.2", font=font(11, mono=True), text_color=p["MUTED"]).place(x=28, y=480)
+        ctk.CTkLabel(side, text="MultiPass 1.3.0", font=font(11, mono=True), text_color=p["MUTED"]).place(x=28, y=480)
         ctk.CTkLabel(side, text="© Critica", font=font(11, mono=True), text_color=p["MUTED"]).place(x=28, y=504)
 
     def _build_topbar(self):

@@ -1,15 +1,14 @@
 """Шифрование сейфа MultiPass.
 
-Формат 4 (magic MPV4/MPX4/MPJ3): заголовок
-  magic (4) | kdf_id (1 = scrypt) | log2(N) (1) | r (1) | p (1) | salt (16) | nonce (12)
+Формат 5 (magic MPV5/MPX5/MPJ4):
+  magic (4) | kdf_id (1: 1=scrypt, 2=Argon2id) | a (1) | b (1) | c (1) | salt (16) | nonce (12)
   | ciphertext (AES-256-GCM, тег 16 байт в конце)
-Параметры KDF хранятся в заголовке и аутентифицируются как associated data,
-поэтому их можно поднимать в новых версиях без смены формата.
-По умолчанию scrypt N=2^17, r=8, p=1 (~128 МБ памяти).
-
-Старые форматы 3 (MPV3/MPX3/MPJ2, N=2^15) и 2 (MPV2/MPX2/MPJ1, HMAC) читаются
-и автоматически пересохраняются в формате 4 при загрузке.
+Для Argon2id: a = log2(memory KiB), b = iterations, c = lanes. Параметры
+аутентифицируются как associated data. Для scrypt (старый v4): a=log2(N), b=r, c=p.
+Форматы 4 (MPV4/MPX4/MPJ3), 3 (MPV3/MPX3/MPJ2) и 2 (MPV2/MPX2/MPJ1, HMAC)
+читаются для прозрачной миграции в Argon2id.
 """
+import base64
 import hashlib
 import hmac
 import os
@@ -18,21 +17,34 @@ import time
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
-MAGIC_VAULT, MAGIC_EXPORT = b"MPV4", b"MPX4"
-V3_MAGIC = {b"MPV4": b"MPV3", b"MPX4": b"MPX3", b"MPJ3": b"MPJ2"}
-V2_MAGIC = {b"MPV3": b"MPV2", b"MPX3": b"MPX2", b"MPJ2": b"MPJ1"}
+MAGIC_VAULT, MAGIC_EXPORT = b"MPV5", b"MPX5"
+MAGIC_JOURNAL = b"MPJ4"
 SALT_SIZE = 16
 NONCE_SIZE = 12
 TAG_SIZE = 16
 PARAM_SIZE = 4
 HEADER = PARAM_SIZE + SALT_SIZE + NONCE_SIZE + TAG_SIZE
 
+# Старые magic для каждого нового типа файла.
+_LEGACY_V4 = {MAGIC_VAULT: b"MPV4", MAGIC_EXPORT: b"MPX4", MAGIC_JOURNAL: b"MPJ3"}
+_LEGACY_V3 = {MAGIC_VAULT: b"MPV3", MAGIC_EXPORT: b"MPX3", MAGIC_JOURNAL: b"MPJ2"}
+_LEGACY_V2 = {MAGIC_VAULT: b"MPV2", MAGIC_EXPORT: b"MPX2", MAGIC_JOURNAL: b"MPJ1"}
+
 KDF_SCRYPT = 1
+KDF_ARGON2 = 2
 SCRYPT_LOG_N = 17
 SCRYPT_R = 8
 SCRYPT_P = 1
 SCRYPT_MAXMEM = 256 * 1024 * 1024
+
+ARGON2_LOG_MEM = 16          # 64 MiB
+ARGON2_ITERATIONS = 2
+ARGON2_LANES = 2
+ARGON2_TARGET_SECONDS = 0.5
+_ARGON2_CACHE = None
+_SECOND_FACTOR = None
 
 _V3_LOG_N = 15
 _V3_R = 8
@@ -50,29 +62,99 @@ def _log_corrupt(message):
         pass
 
 
+def _calibrate_argon2():
+    """Подбирает iterations под скорость машины (цель ~0.5 с), кэширует в процессе."""
+    global _ARGON2_CACHE
+    if _ARGON2_CACHE is not None:
+        return _ARGON2_CACHE
+    started = time.perf_counter()
+    Argon2id(salt=b"MultiPass-calib!", length=32, iterations=2, lanes=ARGON2_LANES,
+             memory_cost=1 << ARGON2_LOG_MEM).derive(b"calibration")
+    elapsed = max(0.01, time.perf_counter() - started)
+    iterations = int(round(2 * ARGON2_TARGET_SECONDS / elapsed))
+    iterations = max(1, min(8, iterations))
+    _ARGON2_CACHE = (ARGON2_LOG_MEM, iterations, ARGON2_LANES)
+    return _ARGON2_CACHE
+
+
+def set_second_factor(secret):
+    """Устанавливает/сбрасывает второй фактор для последующих seal/open."""
+    global _SECOND_FACTOR
+    _SECOND_FACTOR = bytes(secret) if secret else None
+
+
+def has_second_factor():
+    return _SECOND_FACTOR is not None
+
+
+def _effective_password(password):
+    if _SECOND_FACTOR is None:
+        return str(password)
+    return str(password) + "\x1f" + base64.b64encode(_SECOND_FACTOR).decode("ascii")
+
+
+def _derive_argon2(password, salt, log_mem, iterations, lanes):
+    return bytearray(Argon2id(
+        salt=salt,
+        length=32,
+        iterations=int(iterations),
+        lanes=int(lanes),
+        memory_cost=1 << int(log_mem),
+    ).derive(_effective_password(password).encode("utf-8")))
+
+
 def _kdf(password, salt, log_n, r, p, maxmem=None):
     n = 1 << int(log_n)
     if maxmem is None:
         maxmem = max(SCRYPT_MAXMEM, 128 * int(r) * n + 64 * 1024 * 1024)
-    return hashlib.scrypt(
-        password.encode("utf-8"),
-        salt=salt,
-        n=n,
-        r=int(r),
-        p=int(p),
-        dklen=32,
-        maxmem=maxmem,
-    )
+    return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=n, r=int(r), p=int(p),
+                          dklen=32, maxmem=maxmem)
+
+
+def _wipe(buf):
+    if buf is None:
+        return
+    try:
+        for i in range(len(buf)):
+            buf[i] = 0
+    except Exception:
+        pass
 
 
 def _seal(password, data, magic):
     salt = secrets.token_bytes(SALT_SIZE)
     nonce = secrets.token_bytes(NONCE_SIZE)
-    params = bytes([KDF_SCRYPT, SCRYPT_LOG_N, SCRYPT_R, SCRYPT_P])
+    log_mem, iterations, lanes = _calibrate_argon2()
+    params = bytes([KDF_ARGON2, log_mem, iterations, lanes])
     header = magic + params + salt + nonce
-    key = _kdf(password, salt, SCRYPT_LOG_N, SCRYPT_R, SCRYPT_P)
-    cipher = AESGCM(key).encrypt(nonce, data, header)
+    key = _derive_argon2(password, salt, log_mem, iterations, lanes)
+    try:
+        cipher = AESGCM(bytes(key)).encrypt(nonce, data, header)
+    finally:
+        _wipe(key)
     return header + cipher
+
+
+def _decrypt_v4_header(password, blob, magic):
+    if len(blob) < len(magic) + HEADER:
+        return None, "corrupt"
+    pos = len(magic)
+    kdf_id, p1, p2, p3 = blob[pos], blob[pos + 1], blob[pos + 2], blob[pos + 3]
+    salt = blob[pos + PARAM_SIZE:pos + PARAM_SIZE + SALT_SIZE]
+    nonce = blob[pos + PARAM_SIZE + SALT_SIZE:pos + PARAM_SIZE + SALT_SIZE + NONCE_SIZE]
+    cipher = blob[pos + PARAM_SIZE + SALT_SIZE + NONCE_SIZE:]
+    header = blob[:pos + PARAM_SIZE + SALT_SIZE + NONCE_SIZE]
+    key = None
+    try:
+        if kdf_id == KDF_SCRYPT and 10 <= p1 <= 22 and 1 <= p2 <= 64 and 1 <= p3 <= 16:
+            key = bytearray(_kdf(password, salt, p1, p2, p3))
+        elif kdf_id == KDF_ARGON2 and 14 <= p1 <= 20 and 1 <= p2 <= 10 and 1 <= p3 <= 4:
+            key = _derive_argon2(password, salt, p1, p2, p3)
+        else:
+            return None, "corrupt"
+        return AESGCM(bytes(key)).decrypt(nonce, cipher, header), "ok"
+    finally:
+        _wipe(key)
 
 
 def _decrypt_v3(password, blob, magic):
@@ -82,30 +164,25 @@ def _decrypt_v3(password, blob, magic):
     salt = blob[pos:pos + SALT_SIZE]
     nonce = blob[pos + SALT_SIZE:pos + SALT_SIZE + NONCE_SIZE]
     cipher = blob[pos + SALT_SIZE + NONCE_SIZE:]
-    key = _kdf(password, salt, _V3_LOG_N, _V3_R, _V3_P, _V3_MAXMEM)
-    return AESGCM(key).decrypt(nonce, cipher, magic), "ok"
+    key = bytearray(_kdf(password, salt, _V3_LOG_N, _V3_R, _V3_P, _V3_MAXMEM))
+    try:
+        return AESGCM(bytes(key)).decrypt(nonce, cipher, magic), "ok"
+    finally:
+        _wipe(key)
 
 
 def _decrypt_checked(password, blob, magic):
     """Возвращает (plaintext | None, reason): ok / bad_password / corrupt / format."""
     try:
         if blob.startswith(magic):
-            if len(blob) < len(magic) + HEADER:
-                return None, "corrupt"
-            pos = len(magic)
-            kdf_id, log_n, r, p = blob[pos], blob[pos + 1], blob[pos + 2], blob[pos + 3]
-            if kdf_id != KDF_SCRYPT or not (10 <= log_n <= 22) or not (1 <= r <= 64) or not (1 <= p <= 16):
-                return None, "corrupt"
-            salt = blob[pos + PARAM_SIZE:pos + PARAM_SIZE + SALT_SIZE]
-            nonce = blob[pos + PARAM_SIZE + SALT_SIZE:pos + PARAM_SIZE + SALT_SIZE + NONCE_SIZE]
-            cipher = blob[pos + PARAM_SIZE + SALT_SIZE + NONCE_SIZE:]
-            header = blob[:pos + PARAM_SIZE + SALT_SIZE + NONCE_SIZE]
-            key = _kdf(password, salt, log_n, r, p)
-            return AESGCM(key).decrypt(nonce, cipher, header), "ok"
-        v3 = V3_MAGIC.get(magic)
+            return _decrypt_v4_header(password, blob, magic)
+        v4 = _LEGACY_V4.get(magic)
+        if v4 and blob.startswith(v4):
+            return _decrypt_v4_header(password, blob, v4)
+        v3 = _LEGACY_V3.get(magic)
         if v3 and blob.startswith(v3):
             return _decrypt_v3(password, blob, v3)
-        v2 = V2_MAGIC.get(v3) if v3 else None
+        v2 = _LEGACY_V2.get(magic)
         if v2 and blob.startswith(v2):
             data = _open_legacy(password, blob, v2)
             return (data, "ok") if data is not None else (None, "bad_password")
@@ -129,7 +206,8 @@ def _open(password, blob, magic):
 # --- чтение устаревшего формата 2 (только для миграции) ---------------------
 
 def _legacy_keys(password, salt):
-    key = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**15, r=8, p=1, dklen=64, maxmem=64 * 1024 * 1024)
+    key = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**15, r=8, p=1, dklen=64,
+                         maxmem=64 * 1024 * 1024)
     return key[:32], key[32:]
 
 

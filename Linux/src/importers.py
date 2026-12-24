@@ -10,6 +10,39 @@ import vault_core
 
 
 MAX_IMPORT_BYTES = 50 * 1024 * 1024
+MAX_IMPORT_ENTRIES = 20000
+MAX_ZIP_MEMBERS = 2000
+MAX_ZIP_TOTAL = 200 * 1024 * 1024
+MAX_ZIP_RATIO = 250
+
+def _limit_entries(entries):
+    return list(entries or [])[:MAX_IMPORT_ENTRIES]
+
+def _safe_zip_name(name):
+    text = str(name or "")
+    if len(text) > 4096 or text.startswith(("/", "\\")) or ".." in text.replace("\\", "/").split("/"):
+        return False
+    if len(text) >= 2 and text[1] == ":":
+        return False
+    return True
+
+def _check_zip(zf):
+    infos = zf.infolist()
+    if len(infos) > MAX_ZIP_MEMBERS:
+        raise ImportErrorSafe("import_err_zip_bomb")
+    total = 0
+    for info in infos:
+        if not _safe_zip_name(info.filename):
+            raise ImportErrorSafe("import_err_zip_unsafe")
+        if info.flag_bits & 0x1:
+            raise ImportErrorSafe("import_err_1pux_bad")
+        total += int(info.file_size or 0)
+        if total > MAX_ZIP_TOTAL:
+            raise ImportErrorSafe("import_err_zip_bomb")
+        if info.file_size > 1024 * 1024 and info.compress_size > 0:
+            if info.file_size / max(1, info.compress_size) > MAX_ZIP_RATIO:
+                raise ImportErrorSafe("import_err_zip_bomb")
+    return infos
 
 
 class ImportErrorSafe(Exception):
@@ -141,18 +174,20 @@ def _one_password_items_from_data(data):
 def parse_1pux(path):
     try:
         with zipfile.ZipFile(path) as zf:
-            names = zf.namelist()
+            infos = _check_zip(zf)
             target = None
-            for name in names:
-                if name.endswith("export.data"):
-                    target = name
+            for info in infos:
+                if info.filename.endswith("export.data"):
+                    target = info
                     break
             if target is None:
                 raise ImportErrorSafe("import_err_1pux_no_data")
+            if target.file_size > MAX_IMPORT_BYTES:
+                raise ImportErrorSafe("import_err_too_big")
             data = json.loads(zf.read(target).decode("utf-8", "ignore"))
     except zipfile.BadZipFile:
         raise ImportErrorSafe("import_err_1pux_bad")
-    return _one_password_items_from_data(data)
+    return _limit_entries(_one_password_items_from_data(data))
 
 
 def _kp_value(elem):
@@ -259,29 +294,29 @@ def parse_file(path):
         raise ImportErrorSafe("import_err_not_found")
     ext = os.path.splitext(path)[1].lower()
     if ext == ".csv":
-        return csv_import.parse_csv(path)
+        return _limit_entries(csv_import.parse_csv(path))
     if ext in (".json", ".txt"):
         try:
             with open(path, "r", encoding="utf-8-sig", errors="ignore") as f:
                 data = json.load(f)
         except ValueError:
-            return parse_one_password_pif(path)
+            return _limit_entries(parse_one_password_pif(path))
         if isinstance(data, dict):
             if "items" in data and ("folders" in data or "encrypted" in data):
                 if data.get("encrypted"):
                     raise ImportErrorSafe("import_err_bitwarden_encrypted")
-                return parse_bitwarden_json(data)
+                return _limit_entries(parse_bitwarden_json(data))
             if "accounts" in data:
-                return _one_password_items_from_data(data)
+                return _limit_entries(_one_password_items_from_data(data))
             if "vaults" in data:
-                return _one_password_items_from_data({"accounts": [{"vaults": data["vaults"]}]})
+                return _limit_entries(_one_password_items_from_data({"accounts": [{"vaults": data["vaults"]}]}))
         if isinstance(data, list):
-            return parse_one_password_pif(path)
+            return _limit_entries(parse_one_password_pif(path))
         raise ImportErrorSafe("import_err_json_unknown")
     if ext == ".1pux":
         return parse_1pux(path)
     if ext == ".xml":
-        return parse_keepass_xml(path)
+        return _limit_entries(parse_keepass_xml(path))
     if ext == ".kdbx":
         raise ImportErrorSafe("import_err_kdbx_hint")
     raise ImportErrorSafe("import_err_unsupported")

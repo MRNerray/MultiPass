@@ -16,6 +16,33 @@ CATEGORIES = [
 ENTRY_TYPES = ["password", "note", "card", "document", "api", "ssh", "license"]
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 MAX_ATTACHMENTS_TOTAL = 25 * 1024 * 1024
+MAX_ATTACHMENTS = 50
+MAX_ATTACHMENT_NAME = 200
+
+def _clean_attachments(raw):
+    out, total = [], 0
+    if not isinstance(raw, list):
+        return out
+    for item in raw:
+        if not isinstance(item, dict) or not item.get("name"):
+            continue
+        name = os.path.basename(str(item.get("name")).replace("\\", "/"))[:MAX_ATTACHMENT_NAME]
+        if not name:
+            continue
+        try:
+            size = int(item.get("size") or 0)
+        except (TypeError, ValueError):
+            size = 0
+        if size < 0 or size > MAX_ATTACHMENT_BYTES or total + size > MAX_ATTACHMENTS_TOTAL:
+            continue
+        clean = dict(item)
+        clean["name"] = name
+        clean["size"] = size
+        out.append(clean)
+        total += size
+        if len(out) >= MAX_ATTACHMENTS:
+            break
+    return out
 MAX_HISTORY = 20
 MAX_TRASH = 200
 BACKUP_KEEP = 10
@@ -80,7 +107,7 @@ def normalize_entry(raw, now=None):
             tags = [t.strip() for t in tags.split(",") if t.strip()]
         base["tags"] = [str(t).strip() for t in tags if str(t).strip()] if isinstance(tags, list) else []
         attachments = raw.get("attachments", [])
-        base["attachments"] = [a for a in attachments if isinstance(a, dict) and a.get("name")] if isinstance(attachments, list) else []
+        base["attachments"] = _clean_attachments(attachments)
         history = raw.get("history", [])
         base["history"] = [h for h in history if isinstance(h, dict) and h.get("pwd") is not None] if isinstance(history, list) else []
         base["notes"] = str(base.get("notes") or "")
@@ -234,8 +261,9 @@ def _blob(entries, trash=None, meta=None):
 
 def _rotate_backups():
     """Ротация резервных копий: оставляет BACKUP_KEEP последних снимков."""
+    target = None
     if not os.path.isfile(VAULT_FILE):
-        return
+        return None
     try:
         os.makedirs(BACKUPS, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -244,7 +272,7 @@ def _rotate_backups():
         restrict_permissions(target)
         _hide(target)
     except OSError:
-        pass
+        target = None
     try:
         items = []
         for name in os.listdir(BACKUPS):
@@ -262,6 +290,7 @@ def _rotate_backups():
                 pass
     except OSError:
         pass
+    return target
 
 
 def list_backups():
@@ -277,6 +306,36 @@ def list_backups():
     except OSError:
         pass
     out.sort(key=lambda x: x["mtime"], reverse=True)
+    return out
+
+
+def verify_backup(name, password):
+    """Проверяет резервную копию без изменения файлов."""
+    name = os.path.basename(str(name or ""))
+    if not (name.startswith("multipass-") and name.endswith(".bak")):
+        return {"ok": False, "error": "backup_name"}
+    full = os.path.join(BACKUPS, name)
+    try:
+        with open(full, "rb") as f:
+            blob = f.read()
+    except OSError as exc:
+        return {"ok": False, "error": str(exc)}
+    raw, reason = _open_with_reason(password, blob, MAGIC_VAULT)
+    if raw is None:
+        return {"ok": False, "error": reason}
+    data = _decode_all(raw)
+    if data is None:
+        return {"ok": False, "error": "corrupt"}
+    return {"ok": True, "name": name, "entries": len(data["entries"]), "trash": len(data["trash"]),
+            "size": len(blob), "format": blob[:4].decode("ascii", "ignore")}
+
+
+def verify_all_backups(password):
+    out = []
+    for item in list_backups():
+        res = verify_backup(item["name"], password)
+        res["mtime"] = item["mtime"]
+        out.append(res)
     return out
 
 
@@ -307,9 +366,10 @@ def save_entries(password, entries, trash=None, cleanup_legacy=False, _skip_back
     if meta is None:
         meta = existing["meta"] if existing else {}
     blob = _seal(password, _blob(entries, trash, meta), MAGIC_VAULT)
+    latest_backup = None
     if os.path.isfile(VAULT_FILE):
         if not _skip_backup:
-            _rotate_backups()
+            latest_backup = _rotate_backups()
         try:
             shutil.copy2(VAULT_FILE, BACKUP_FILE)
             restrict_permissions(BACKUP_FILE)
@@ -327,6 +387,11 @@ def save_entries(password, entries, trash=None, cleanup_legacy=False, _skip_back
     os.replace(tmp, VAULT_FILE)
     restrict_permissions(VAULT_FILE)
     _hide(VAULT_FILE)
+    if latest_backup:
+        try:
+            verify_backup(os.path.basename(latest_backup), password)
+        except Exception:
+            pass
     if cleanup_legacy and os.path.isfile(LEGACY_FILE):
         try:
             os.remove(LEGACY_FILE)

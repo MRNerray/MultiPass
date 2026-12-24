@@ -44,7 +44,7 @@ class DialogsMixin:
             text_color=p["ACCENT_LIGHT"], font=self.font(11, "bold"), border_width=0,
         )
         ny_btn.pack(side="right")
-        grid = ctk.CTkFrame(body, fg_color="transparent")
+        grid = ctk.CTkScrollableFrame(body, fg_color="transparent", height=280)
         grid.pack(fill="x", pady=(8, 16))
         for index, theme_id in enumerate(theme.THEME_ORDER):
             card = self._theme_card(grid, theme_id, win)

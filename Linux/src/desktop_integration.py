@@ -11,8 +11,9 @@ DEFAULT_HOTKEYS = {
     "lock": "Ctrl+Alt+L",
     "autotype": "Ctrl+Alt+A",
     "search": "Ctrl+Alt+F",
+    "panic": "Ctrl+Alt+P",
 }
-HOTKEY_ACTIONS = ("toggle", "lock", "autotype", "search")
+HOTKEY_ACTIONS = ("toggle", "lock", "autotype", "search", "panic")
 
 
 def parse_hotkey(spec):
@@ -202,6 +203,8 @@ class DesktopIntegration:
     WM_LBUTTONUP = 0x0202
     WM_LBUTTONDBLCLK = 0x0203
     WM_RBUTTONUP = 0x0205
+    WM_POWERBROADCAST = 0x0218
+    WM_WTSSESSION_CHANGE = 0x02B1
     NIM_ADD = 0
     NIM_DELETE = 2
     CF_UNICODETEXT = 13
@@ -306,6 +309,12 @@ class DesktopIntegration:
                 if msg == self.WM_RELOAD_HOTKEYS:
                     self._register_hotkeys()
                     return 0
+                if msg == self.WM_POWERBROADCAST and int(wparam) == 0x0004:
+                    self._fire("lock")
+                    return 0
+                if msg == self.WM_WTSSESSION_CHANGE and int(wparam) in (0x0002, 0x0007):
+                    self._fire("lock")
+                    return 0
                 if msg == self.WM_CLOSE:
                     self._delete_icon()
                     user32.DestroyWindow(hwnd)
@@ -388,6 +397,10 @@ class DesktopIntegration:
         shell32.Shell_NotifyIconW(self.NIM_ADD, ctypes.byref(nid))
         self._nid = nid
         self.ready = True
+        try:
+            ctypes.windll.wtsapi32.WTSRegisterSessionNotification(self._hwnd, 0)
+        except Exception:
+            pass
 
         user32.RegisterHotKey.argtypes = [wt.HWND, ctypes.c_int, wt.UINT, wt.UINT]
         user32.RegisterHotKey.restype = wt.BOOL
@@ -479,7 +492,7 @@ class DesktopIntegration:
         ]
         for mid, text in base_items:
             user32.AppendMenuW(menu, 0x0000, mid, text)
-        actions = {1: "show", 2: "hide", 3: "lock", 4: "autotype", 6: "search"}
+        actions = {1: "show", 2: "hide", 3: "lock", 4: "autotype", 6: "search", 7: "panic"}
         menu_actions = {}
         try:
             provider = self.callbacks.get("menu_items")
@@ -568,6 +581,8 @@ def run_session_lock_monitor(callback, stop_event):
     user32.OpenInputDesktop.restype = ctypes.c_void_p
     user32.CloseDesktop.argtypes = [ctypes.c_void_p]
     prev_locked = False
+    prev_saver = False
+    prev_remote = False
     last_tick = time.time()
     while not stop_event.is_set():
         try:
@@ -582,12 +597,23 @@ def run_session_lock_monitor(callback, stop_event):
             locked = not bool(handle)
             if handle:
                 user32.CloseDesktop(handle)
-            if locked and not prev_locked:
+            saver = False
+            try:
+                active = ctypes.c_int(0)
+                if user32.SystemParametersInfoW(0x0072, 0, ctypes.byref(active), 0):
+                    saver = bool(active.value)
+            except Exception:
+                pass
+            try:
+                remote = bool(user32.GetSystemMetrics(0x1000))
+            except Exception:
+                remote = False
+            if (locked and not prev_locked) or (saver and not prev_saver) or (prev_remote and not remote):
                 try:
                     callback()
                 except Exception:
                     pass
-            prev_locked = locked
+            prev_locked, prev_saver, prev_remote = locked, saver, remote
         except Exception:
             pass
         time.sleep(1.5)

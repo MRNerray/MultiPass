@@ -524,3 +524,5 @@ select.glass-select:disabled { opacity: .5; cursor: default; }
 .journal-row .history-at { white-space: nowrap; }
 .backups-list { margin-top: 8px; padding: 8px; display: flex; flex-direction: column; gap: 7px; max-height: 150px; overflow-y: auto; }
 .folder-tag { opacity: .85; }
+
+.privacy-blur #passwordInput, .privacy-blur .modal input[type=password], .privacy-blur .secret { filter: blur(7px); }

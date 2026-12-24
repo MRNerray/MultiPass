@@ -12,6 +12,18 @@
 
 ---
 
+## What's new in 1.3.0
+
+- **Argon2id instead of scrypt** — the vault key is derived with Argon2id (64 MiB, 2 lanes, iterations auto-calibrated to the machine for ≈0.5 s); new `MPV5` / `MPX5` / `MPJ4` format: KDF parameters are stored in the header and authenticated as associated data; older `MPV4` / `MPV3` / `MPV2` vaults are read and migrate automatically on unlock
+- **Second factor** — a `MultiPass keyfile v1` key file or two `MPR1-…` recovery codes (Shamir 2-of-3) are mixed into the master password when deriving the key
+- **Window screen-capture protection** — Windows cannot capture the window via Print Screen, OBS or screen sharing (`WDA_EXCLUDEFROMCAPTURE`); passwords blur when focus is lost; process crash dumps are disabled
+- **Panic mode `Ctrl+Alt+P`** — instantly locks the vault, clears the clipboard, hides the window to the tray and wipes data from memory
+- **Re-authentication** — the master password is requested before export, entry deletion and backup restore
+- **Import and backup protection** — 1Password `.1pux` import; zip-bomb and path-traversal checks, attachment limits, warnings about dangerous extensions; automatic backup integrity verification
+- **Action journal — HMAC chain** — events are linked into a chain (`seq`, `prev`, `mac`) with a `verify()` integrity check
+- **Signed Ed25519 updates** — manifest `{version, url, sha256, signature}`; Ed25519 signature over `version|url|sha256`, HTTPS only, the file is checked against SHA-256 (up to 300 MB)
+- **Version 1.3.0** — `multipass.exe`, `multipass-cli.exe`, `Uninstall.exe` and `MultiPass-Setup.exe` rebuilt
+
 ## What's new in 1.2.2 — technical security update
 
 **1.2.2 is a technical security update:** stronger cryptography, login protection and private data storage.
@@ -78,21 +90,21 @@
 
 ## Features
 
-- **Encrypted vault** — one file protected by a master password: AES-256-GCM (`cryptography`), key derived with scrypt (`N=2^17, r=8, p=1`, maxmem 256 MB), KDF parameters stored in the header and authenticated as associated data (`MPV4`); older v3/v2 formats are read and migrate automatically
+- **Encrypted vault** — one file protected by a master password: AES-256-GCM (`cryptography`), key derived with Argon2id (64 MiB, 2 lanes, iterations auto-calibrated to the machine, ≈0.5 s), KDF parameters stored in the header and authenticated as associated data (`MPV5`); older MPV4/MPV3/MPV2 formats are read and migrate automatically
 - **Safe writes** — every save creates a backup (`backups/multipass.bak`) and replaces the vault atomically
 - **Password generator** — presets Strong, Easy, PIN and Passphrase (EFF Large Wordlist, 7772 words, 6 words by default, 3–10) plus a custom mode: length 4–64, lowercase / uppercase / digits / symbols and «exclude similar characters»; never equals the master password
 - **Strength assessment** — zxcvbn-based score with four levels (Low → Legend)
 - **TOTP (2FA) codes** — a base32 secret or an `otpauth://` link per entry; the current code with a countdown and one-click copy
 - **Password audit** — weak, reused, old (older than 180 days) and short passwords with an overall score
 - **Rich entries** — category, tags, notes, attachments (up to 10 MB per file, 25 MB per entry) and password history (up to 20 versions, restorable)
-- **Encrypted export/import** — vault entries are exported to a password-protected `MPX4` file and imported back
+- **Encrypted export/import** — vault entries are exported to a password-protected `MPX5` file and imported back
 - **Legacy migration** — the old plain-text vault (`data/multipass.txt`) is read and converted to the encrypted format on first save
 - **Liquid Glass web interface** — pywebview + HTML/CSS/JS: animated aurora background, noise, glass panels and modal windows, gradient highlights and a frameless title bar
 - **Two interfaces** — the pywebview web GUI and a console CLI sharing the same vault; the previous Tk GUI is kept as `src\multipass_tk.py`
 - **Desktop integration (Windows)** — system tray icon, global hotkeys (`Ctrl+Alt+M` show/hide, `Ctrl+Alt+L` lock, `Ctrl+Alt+A` auto-type), auto-type and clipboard auto-clear
 - **Auto-lock and behaviour settings** — auto-lock timer, clipboard clearing time, close to tray and global hotkeys toggle (`data/settings.json`)
-- **100 built-in services** — suggestions for the service field when adding an entry: VK, Yandex, banks, mobile operators, marketplaces, delivery, cinemas, music, cloud storage and more
-- **7 color themes** — dark, midnight, forest, sunset, light, sand, ocean; the Linux edition adds a «Linux» theme in the Yaru style and uses it by default
+- **350 built-in services** — suggestions for the service field when adding an entry: VK, Yandex, banks, mobile operators, marketplaces, delivery, cinemas, music, cloud storage and more
+- **17 color themes** — dark, midnight, forest, sunset, light, sand, ocean, rose (Rose Quartz), lavender, mint, arctic, graphite, amber, crimson, nord, coffee, neon; the Linux edition adds a «Linux» theme in the Yaru style and uses it by default
 - **New Year mode** — one button in Settings turns on the Midnight theme, adds a garland under the window header (blinking lights, baubles with highlights, snowflakes) and changes the title to «MultiPass ❄»; the state is stored in `settings.json` (`new_year`) and resets when another theme is selected
 - **256 interface languages** — Russian, English, Kazakh, German, French, Spanish, Chinese, Japanese, and 248 more, from Arabic to Zulu
 - **User profile** — the app greets you by the name you enter once
@@ -100,7 +112,7 @@
 
 ## Tech stack
 
-- Python 3 (standard library: `hashlib`, `hmac`, `secrets`, `json`, `ctypes`) and [cryptography](https://cryptography.io/) — AES-256-GCM and scrypt for the vault, exports and journal
+- Python 3 (standard library: `hashlib`, `hmac`, `secrets`, `json`, `ctypes`) and [cryptography](https://cryptography.io/) — AES-256-GCM, Argon2id and scrypt (for old formats) for the vault, exports and journal, Ed25519 for update signatures
 - [defusedxml](https://github.com/tiran/defusedxml) — safe XML parsing for import
 - EFF Large Wordlist (`src/wordlist.py`) — 7772 words for passphrases
 - [pywebview](https://pywebview.flowrl.com/) — native window and Python↔JS bridge for the web interface
@@ -204,7 +216,7 @@ Linux specifics: native Linux window frame, the default «Linux» theme in the Y
 
 1. Enter your name — the app will greet you by it.
 2. Create a master password (or log in with the existing one) to unlock/decrypt the vault.
-3. Add entries: service (pick from 100 suggestions or type your own), login, password (use the generator presets), plus category, tags, notes, a TOTP secret and attachments.
+3. Add entries: service (pick from 350 suggestions or type your own), login, password (use the generator presets), plus category, tags, notes, a TOTP secret and attachments.
 4. Use the search box and category/tag filters; edit, delete, export or import entries. The «Audit» button shows weak, reused, old and short passwords.
 5. Change the theme and language in the sidebar / title bar; settings also include auto-lock, clipboard clearing, tray and hotkeys.
 
@@ -227,7 +239,10 @@ Chat-9/
 │   ├── web_ui.py          pywebview window and Python backend API
 │   ├── multipass_tk.py    previous Tk interface (kept)
 │   ├── multipass_cli.py   CLI entry point
-│   ├── crypto.py          scrypt (N=2^17), AES-256-GCM, MPV4/MPX4/MPJ3 formats
+│   ├── crypto.py          Argon2id, AES-256-GCM, MPV5/MPX5/MPJ4 formats, second factor
+│   ├── recovery.py        Shamir 2-of-3, MPR1 recovery codes, keyfile, second factor
+│   ├── updater.py         signed updates (Ed25519 + SHA-256)
+│   ├── security_extra.py  window screen-capture protection, HIBP, dangerous attachments
 │   ├── vault_core.py      encrypted vault, backups, export/import, attachments, history
 │   ├── passwords.py       generator presets and strength levels
 │   ├── totp_tool.py       TOTP (2FA) codes
@@ -243,9 +258,9 @@ Chat-9/
 │   ├── desktop_integration.py  system tray, global hotkeys, auto-type (Windows)
 │   ├── extra_i18n.py      additional UI strings for the 1.2 features
 │   ├── extra_i18n_data.py 303 extra keys × 256 languages
-│   ├── services.py        100 built-in services
+│   ├── services.py        350 built-in services
 │   ├── i18n.py            256 languages, UI strings
-│   ├── theme.py           7 color themes (+ the Linux theme)
+│   ├── theme.py           17 color themes (+ the Linux theme)
 │   ├── ui_*.py            Tk interface screens (auth, main, dialogs, base widgets)
 │   ├── settings.py        language, theme and New Year mode (other settings live in encrypted vault metadata)
 │   └── paths.py           data locations
@@ -266,7 +281,10 @@ The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with it
 
 | Path | Contents |
 | --- | --- |
-| `data/multipass.dat` | Encrypted vault (MPV4 format): entries and metadata — user name, sync settings, generator profiles, auto-lock, clipboard, hotkeys, autostart, reminders |
+| `data/multipass.dat` | Encrypted vault (MPV5 format): entries and metadata — user name, sync settings, generator profiles, auto-lock, clipboard, hotkeys, autostart, reminders |
+| `data/journal.dat` | Action journal (HMAC chain, MPJ4 format) |
+| `data/factor.json` | Second-factor state (enabled/fingerprint) |
+| `data/updates/` | Downloaded and verified updates |
 | `backups/multipass.bak` | Previous vault version |
 | `data/settings.json` | Language, theme and New Year mode only |
 | `data/security.json` | Encrypted login-protection state (attempts, lockouts) |
@@ -280,8 +298,10 @@ The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with it
 
 ## Security notes
 
-- The vault file (MPV4) has a header with KDF parameters (salt, nonce) and the AES-256-GCM ciphertext; the header is authenticated as associated data, so a wrong password, corruption or an unknown format is rejected, and damaged files are logged to `data/crypto_errors.log`.
-- The key is derived with scrypt (`N=2^17, r=8, p=1`, maxmem 256 MB); the master password must be at least 10 characters with a zxcvbn score ≥ 3 (GUI and CLI).
+- The vault file (MPV5) has a header with KDF parameters (salt, nonce) and the AES-256-GCM ciphertext; the header is authenticated as associated data, so a wrong password, corruption or an unknown format is rejected, and damaged files are logged to `data/crypto_errors.log`.
+- The key is derived with Argon2id (64 MiB, 2 lanes; iterations auto-calibrated to the machine for ≈0.5 s); the master password must be at least 10 characters with a zxcvbn score ≥ 3 (GUI and CLI); a second factor (keyfile or two recovery codes) is mixed into the master password when deriving the key.
+- The window is protected from screen capture (`WDA_EXCLUDEFROMCAPTURE`) and passwords blur when focus is lost; panic mode `Ctrl+Alt+P` instantly locks the vault, clears the clipboard and wipes data from memory; the master password is required before export, entry deletion and backup restore.
+- The action journal is protected by an HMAC chain (`verify()`); updates are accepted only with a valid Ed25519 signature and matching SHA-256; import checks for zip bombs and path traversal; backup integrity is verified automatically.
 - `data/security.json` is encrypted with a key derived from MachineGuid / machine-id; login attempts are stored inside, and deleting or corrupting the file while a vault exists locks login for 30 seconds.
 - The WebDAV password lives in Windows Credential Manager / Linux Secret Service; WebDAV works over HTTPS only with certificate verification; sync conflicts keep the losing version in `multipass.conflict-*`; ETag/If-Match, If-Unmodified-Since and If-None-Match are used.
 - Auto-type is allowed only in browser windows; copying a password marks the clipboard to be excluded from history and monitoring; on POSIX data files get mode 600 and directories 700; CSP is added to `web/index.html`; XML import uses `defusedxml` with a 50 MB limit.

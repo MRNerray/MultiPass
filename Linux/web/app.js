@@ -198,7 +198,15 @@ async function submitAuthForm() {
     }
     const p1 = $("authP1").value;
     const p2 = $("authP2") ? $("authP2").value : "";
-    const res = await api.auth(mode, p1, p2);
+    let res = await api.auth(mode, p1, p2);
+    if (res && res.needs_factor) {
+      const msg = S.lang === "ru"
+        ? "Укажите путь к ключевому файлу или вставьте два кода восстановления MPR1-... через пробел"
+        : "Enter keyfile path or paste two MPR1-... recovery codes separated by a space";
+      const factor = window.prompt(msg, "");
+      if (!factor) { errorEl.textContent = res.error || ""; return; }
+      res = await api.auth(mode, p1, p2, factor);
+    }
     if (res.error) { errorEl.textContent = res.error; return; }
     if (res.user_name !== undefined) S.user_name = res.user_name;
     if (res.settings) S.settings = Object.assign(S.settings, res.settings);
@@ -854,8 +862,20 @@ function askConfirm(title, text, onOk) {
   $("confirmOk").onclick = async () => { close(); await onOk(); };
 }
 
-function deleteEntry() {
+async function ensureReauth() {
+  const msg = S.lang === "ru" ? "Подтвердите мастер-пароль для этого действия" : "Confirm your master password for this action";
+  const pwd = window.prompt(msg, "");
+  if (!pwd) return false;
+  try {
+    const res = await api.reauth(pwd);
+    if (res.error) { toast(res.error); return false; }
+    return true;
+  } catch (err) { toast(String(err)); return false; }
+}
+
+async function deleteEntry() {
   if (S.isNew || S.selected === null) return;
+  if (!(await ensureReauth())) return;
   const service = S.entries[S.selected].service || "";
   askConfirm(t("confirm_title"), t("confirm_text", { service }), async () => {
     try {
@@ -1215,7 +1235,8 @@ async function loadBackups() {
   } catch (_) { box.innerHTML = ""; }
 }
 
-function restoreBackup(name) {
+async function restoreBackup(name) {
+  if (!(await ensureReauth())) return;
   askConfirm(t("btn_restore"), name, async () => {
     try {
       const res = await api.restore_backup(name);
@@ -1602,6 +1623,7 @@ function changeMaster() {
 }
 
 async function exportVault() {
+  if (!(await ensureReauth())) return;
   try {
     const path = await api.choose_export_path();
     if (!path) return;
@@ -1876,4 +1898,104 @@ document.addEventListener("DOMContentLoaded", () => {
   setInterval(updateTotp, 1000);
   setInterval(checkAutoLock, 5000);
 });
+window.addEventListener("blur", () => document.body.classList.add("privacy-blur"));
+window.addEventListener("focus", () => document.body.classList.remove("privacy-blur"));
+document.addEventListener("visibilitychange", () => {
+  document.body.classList.toggle("privacy-blur", !!document.hidden);
+});
 setInterval(startApp, 120);
+
+function setupFactorButton() {
+  const body = document.querySelector("#settingsModal .modal-body");
+  if (!body || document.getElementById("factorBtn")) return;
+  const btn = document.createElement("button");
+  btn.id = "factorBtn";
+  btn.type = "button";
+  btn.className = "glass-btn small";
+  btn.style.margin = "8px 0";
+  btn.textContent = S.lang === "ru" ? "Включить ключевой файл + коды" : "Enable keyfile + recovery codes";
+  btn.addEventListener("click", async () => {
+    try {
+      const path = await api.choose_keyfile_path();
+      if (!path) return;
+      const res = await api.enable_second_factor(path);
+      if (res.error) { toast(res.error); return; }
+      window.alert((S.lang === "ru" ? "Сохраните коды восстановления (нужны любые 2 из 3):" : "Save recovery codes (any 2 of 3 required):") + "\n\n" + (res.codes || []).join("\n") + "\n\n" + path);
+      toast(res.status || "OK");
+    } catch (err) { toast(String(err)); }
+  });
+  body.appendChild(btn);
+}
+const _origBindEvents = typeof bindEvents === "function" ? bindEvents : null;
+
+const _factorObserver = new MutationObserver(() => { if (!document.getElementById("settingsModal").hidden) setupFactorButton(); });
+_factorObserver.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+
+
+/* ---------- авто-смена раскладки внутри MultiPass (Ctrl+Alt+T) ---------- */
+
+const RU_TO_EN_LAYOUT = {
+  "ё": "`", "й": "q", "ц": "w", "у": "e", "к": "r", "е": "t", "н": "y", "г": "u",
+  "ш": "i", "щ": "o", "з": "p", "х": "[", "ъ": "]", "ф": "a", "ы": "s", "в": "d",
+  "а": "f", "п": "g", "р": "h", "о": "j", "л": "k", "д": "l", "ж": ";", "э": "'",
+  "я": "z", "ч": "x", "с": "c", "м": "v", "и": "b", "т": "n", "ь": "m", "б": ",",
+  "ю": ".", ".": "/",
+};
+const EN_TO_RU_LAYOUT = {};
+Object.keys(RU_TO_EN_LAYOUT).forEach((k) => {
+  const v = RU_TO_EN_LAYOUT[k];
+  if (v && !(v in EN_TO_RU_LAYOUT)) EN_TO_RU_LAYOUT[v] = k;
+});
+EN_TO_RU_LAYOUT["`"] = "ё";
+EN_TO_RU_LAYOUT["["] = "х";
+EN_TO_RU_LAYOUT["]"] = "ъ";
+EN_TO_RU_LAYOUT[";"] = "ж";
+EN_TO_RU_LAYOUT["'"] = "э";
+EN_TO_RU_LAYOUT[","] = "б";
+EN_TO_RU_LAYOUT["."] = "ю";
+EN_TO_RU_LAYOUT["/"] = ".";
+
+function convertLayoutText(text) {
+  const src = String(text || "");
+  if (!src) return src;
+  const hasCyrillic = /[а-яё]/i.test(src);
+  const map = hasCyrillic ? RU_TO_EN_LAYOUT : EN_TO_RU_LAYOUT;
+  let out = "";
+  for (const ch of src) {
+    const low = ch.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(map, low)) {
+      const mapped = map[low];
+      out += (ch !== low ? mapped.toUpperCase() : mapped);
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function convertActiveInputLayout() {
+  const el = document.activeElement;
+  if (!el || !(el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return false;
+  if (el.type === "password" || el.disabled || el.readOnly) return false;
+  const value = String(el.value || "");
+  let start = typeof el.selectionStart === "number" ? el.selectionStart : value.length;
+  let end = typeof el.selectionEnd === "number" ? el.selectionEnd : value.length;
+  const hasSelection = start !== end;
+  if (!hasSelection) { start = 0; end = value.length; }
+  const segment = value.slice(start, end);
+  const converted = convertLayoutText(segment);
+  if (converted === segment) return false;
+  el.value = value.slice(0, start) + converted + value.slice(end);
+  const pos = start + converted.length;
+  try { el.setSelectionRange(pos, pos); } catch (_) {}
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  if (typeof toast === "function") {
+    toast(S.lang === "ru" ? "Раскладка исправлена" : "Layout converted");
+  }
+  return true;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey && e.altKey && !e.shiftKey && (e.code === "KeyT" || String(e.key).toLowerCase() === "t"))) return;
+  if (convertActiveInputLayout()) e.preventDefault();
+});

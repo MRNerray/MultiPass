@@ -6,7 +6,7 @@ from paths import DATA, restrict_permissions
 
 # Порядок тем совпадает с theme.THEME_ORDER; константа продублирована, чтобы
 # настройки (и консольная версия) не импортировали CustomTkinter/Pillow.
-THEME_ORDER = ("dark", "midnight", "forest", "sunset", "light", "sand", "ocean")
+THEME_ORDER = ("dark", "midnight", "forest", "sunset", "light", "sand", "ocean", "rose", "lavender", "mint", "arctic", "graphite", "amber", "crimson", "nord", "coffee", "neon")
 
 SETTINGS_FILE = os.path.join(DATA, "settings.json")
 
@@ -31,6 +31,7 @@ DEFAULT_HOTKEYS = {
     "lock": "Ctrl+Alt+L",
     "autotype": "Ctrl+Alt+A",
     "search": "Ctrl+Alt+F",
+    "panic": "Ctrl+Alt+P",
 }
 
 DEFAULTS = {

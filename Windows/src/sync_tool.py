@@ -163,7 +163,7 @@ def sync_webdav(vault_file, url, user, remote_password, master_password, tr=None
     etag = ""
     last_modified = ""
     try:
-        req = urllib.request.Request(url, headers={**headers, "User-Agent": "MultiPass/1.2.2"}, method="GET")
+        req = urllib.request.Request(url, headers={**headers, "User-Agent": "MultiPass/1.3.0"}, method="GET")
         with opener.open(req, timeout=25) as resp:
             remote_content = resp.read()
             etag = resp.headers.get("ETag") or ""
@@ -211,7 +211,7 @@ def sync_webdav(vault_file, url, user, remote_password, master_password, tr=None
     try:
         req = urllib.request.Request(
             url, data=local_bytes, method="PUT",
-            headers={**headers, "Content-Type": "application/octet-stream", "User-Agent": "MultiPass/1.2.2", **put_headers},
+            headers={**headers, "Content-Type": "application/octet-stream", "User-Agent": "MultiPass/1.3.0", **put_headers},
         )
         with opener.open(req, timeout=30) as resp:
             if resp.status >= 300:

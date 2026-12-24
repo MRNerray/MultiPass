@@ -1,4 +1,4 @@
-import base64
+﻿import base64
 import copy
 import hashlib
 import mimetypes
@@ -31,7 +31,11 @@ import importers
 import journal_tool
 import login_guard
 import secret_store
+import crypto
+import recovery
+import security_extra
 import sync_tool
+import updater
 from extra_i18n import EXTRA_EN, EXTRA_RU
 from extra_i18n_data import EXTRA_I18N
 from i18n import DEFAULT_LANG, LANGS, STRINGS, Translator
@@ -75,6 +79,7 @@ class WebApi:
         self._hidden = False
         self._force_exit = False
         self.master_password = None
+        self.reauth_until = 0.0
         self.entries = []
         self.trash = []
         self._reminders_notified = False
@@ -161,6 +166,99 @@ class WebApi:
             except Exception:
                 pass
 
+    def _localized(self, ru, en):
+        return ru if self.lang == "ru" else en
+
+    def choose_keyfile_path(self):
+        if self._window is None:
+            return None
+        try:
+            result = self._window.create_file_dialog(
+                webview.FileDialog.SAVE, save_filename="multipass.key",
+                file_types=(self._msg("files_all"),),
+            )
+        except Exception:
+            return None
+        return _file_path(result)
+
+    def enable_second_factor(self, keyfile_path):
+        if not self.master_password:
+            return {"error": self._msg("status_auto_locked")}
+        if recovery.factor_required():
+            return {"error": self._localized("Второй фактор уже включён.", "Second factor is already enabled.")}
+        if not keyfile_path:
+            return {"error": self._localized("Не выбран путь для ключевого файла.", "No keyfile path selected.")}
+        secret, codes = recovery.generate_second_factor()
+        try:
+            recovery.write_keyfile(keyfile_path, secret)
+            events = journal_tool.load(self.master_password)
+            crypto.set_second_factor(secret)
+            self.factor_secret = secret
+            save_entries(self.master_password, self.entries, self.trash, meta=self._private_meta())
+            journal_tool.save(self.master_password, events)
+            recovery.set_factor_enabled(True, recovery.factor_fingerprint(secret))
+        except Exception as exc:
+            crypto.set_second_factor(None)
+            self.factor_secret = None
+            return {"error": str(exc)}
+        journal_tool.add(self.master_password, "second_factor_enabled", "")
+        return {"ok": True, "path": keyfile_path, "codes": codes,
+                "status": self._localized("Второй фактор включён. Сохраните три кода восстановления.", "Second factor enabled. Save the three recovery codes.")}
+
+    def disable_second_factor(self, factor_spec):
+        if not self.master_password:
+            return {"error": self._msg("status_auto_locked")}
+        if not recovery.factor_required():
+            return {"error": self._localized("Второй фактор не включён.", "Second factor is not enabled.")}
+        try:
+            secret = recovery.resolve_factor_spec(factor_spec)
+            crypto.set_second_factor(secret)
+        except Exception:
+            crypto.set_second_factor(None)
+            return {"error": self._localized("Не удалось прочитать ключевой файл или коды.", "Could not read keyfile or codes.")}
+        try:
+            events = journal_tool.load(self.master_password)
+            crypto.set_second_factor(None)
+            self.factor_secret = None
+            save_entries(self.master_password, self.entries, self.trash, meta=self._private_meta())
+            journal_tool.save(self.master_password, events)
+            recovery.set_factor_enabled(False, "")
+        except Exception as exc:
+            return {"error": str(exc)}
+        return {"ok": True, "status": self._localized("Второй фактор отключён.", "Second factor disabled.")}
+
+    def reauth(self, password):
+        if not self.master_password:
+            return {"error": self._localized("Сначала войдите в хранилище.", "Please sign in first.")}
+        if password != self.master_password:
+            return {"error": self._localized("Неверный мастер-пароль.", "Wrong master password.")}
+        self.reauth_until = time.time() + 300
+        journal_tool.add(self.master_password, "reauth", "")
+        return {"ok": True, "seconds": 300}
+
+    def _reauth_ok(self):
+        return time.time() <= float(getattr(self, "reauth_until", 0) or 0)
+
+    def _reauth_error(self):
+        return self._localized("Подтвердите мастер-пароль для этого действия.", "Confirm your master password for this action.")
+
+    def backups_verify(self):
+        if not self.master_password:
+            return {"error": self._msg("status_auto_locked")}
+        return {"ok": True, "backups": vault_core.verify_all_backups(self.master_password)}
+
+    def verify_update_manifest(self, path):
+        return updater.verify_manifest(path, version=getattr(brand, "APP_VERSION", "1.3.0"))
+
+    def download_update(self, manifest_path):
+        res = updater.verify_manifest(manifest_path, version=getattr(brand, "APP_VERSION", "1.3.0"))
+        if not res.get("ok"):
+            return res
+        out = updater.download_verified(res["manifest"])
+        if out.get("ok") and self.master_password:
+            journal_tool.add(self.master_password, "update_downloaded", res["manifest"]["version"])
+        return out
+
     def _load_state(self):
         settings = load_settings()
         self.lang = settings["lang"]
@@ -244,12 +342,13 @@ class WebApi:
         self._load_state()
         return {
             "title": brand.APP_TITLE,
-            "version": getattr(brand, "APP_VERSION", "1.2.2"),
+            "version": getattr(brand, "APP_VERSION", "1.3.0"),
             "lang": self.lang,
             "theme": self.theme,
             "new_year": self.new_year,
             "user_name": self.user_name,
             "has_vault": bool(self.encrypted or self.legacy_master),
+            "factor_required": recovery.factor_required(),
             "encrypted": self.encrypted,
             "settings": self._behavior(),
             "categories": list(CATEGORIES),
@@ -379,9 +478,16 @@ class WebApi:
     def _login_failed(self):
         fails, delay = login_guard.register_failure()
         login_guard.record_attempt(False)
+        if fails >= 3:
+            desktop = getattr(self, "desktop", None)
+            if desktop is not None and getattr(desktop, "ready", False):
+                try:
+                    desktop.notify("MultiPass", self._localized("Серия неудачных попыток входа: %d" % fails, "Failed login attempts: %d" % fails))
+                except Exception:
+                    pass
         if delay:
-            return {"error": self._msg("err_login_locked", sec=int(delay)), "locked_for": delay}
-        return {"error": self.tr("err_master_wrong")}
+            return {"error": self._msg("err_login_locked", sec=int(delay)), "locked_for": delay, "fails": fails}
+        return {"error": self.tr("err_master_wrong"), "fails": fails}
 
     def _notify_reminders(self):
         try:
@@ -395,16 +501,31 @@ class WebApi:
         except Exception:
             pass
 
-    def auth(self, mode, password, repeat=""):
+    def auth(self, mode, password, repeat="", factor=""):
         if mode == "login":
             remaining = login_guard.locked_for()
             if remaining > 0:
                 return {"error": self._msg("err_login_locked", sec=int(remaining) + 1), "locked_for": remaining}
             if not password:
                 return {"error": self.tr("err_master_empty")}
+            factor_secret = None
+            if recovery.factor_required():
+                if not factor:
+                    return {"error": self._localized("Введите путь к ключевому файлу или два кода восстановления MPR1-...", "Enter keyfile path or two MPR1-... recovery codes."), "needs_factor": True}
+                try:
+                    factor_secret = recovery.resolve_factor_spec(factor)
+                    crypto.set_second_factor(factor_secret)
+                except Exception:
+                    crypto.set_second_factor(None)
+                    return {"error": self._localized("Не удалось прочитать ключевой файл или коды восстановления.", "Could not read keyfile or recovery codes."), "needs_factor": True}
+            else:
+                crypto.set_second_factor(None)
+            self.factor_secret = factor_secret
             if self.encrypted:
                 data = load_all(password)
                 if data is None:
+                    crypto.set_second_factor(None)
+                    self.factor_secret = None
                     return self._login_failed()
                 login_guard.reset()
                 login_guard.record_attempt(True)
@@ -457,11 +578,16 @@ class WebApi:
             return {"ok": True, "next": "main", "entries": self.entries, "trash": self.trash,
                     "user_name": self.user_name, "settings": self._behavior(), "status": self.tr("status_encrypted_welcome")}
         if mode in ("create", "reset"):
+            crypto.set_second_factor(None)
+            self.factor_secret = None
             problem = master_password_problem(password)
             if problem == "short":
                 return {"error": self._msg("err_master_min", n=MIN_MASTER_LENGTH)}
             if problem == "weak":
                 return {"error": self._msg("err_master_weak")}
+            breach = security_extra.hibp_count(password)
+            if breach:
+                return {"error": self._localized("Мастер-пароль найден в утечках (%d раз). Придумайте другой." % breach, "This master password appears in breaches (%d times). Choose another." % breach)}
             if password != repeat:
                 return {"error": self.tr("err_repeat_mismatch")}
             entries = [] if mode == "create" else self.entries
@@ -487,9 +613,25 @@ class WebApi:
                     "user_name": self.user_name, "settings": self._behavior(), "status": status}
         return {"error": self._msg("err_unknown_mode")}
 
+    def panic(self):
+        try:
+            clipboard_tool.clear_if_owned()
+        except Exception:
+            pass
+        self.lock()
+        try:
+            self._hide_window()
+        except Exception:
+            pass
+        self._eval_js("window.__externalAction && window.__externalAction('lock')")
+        return {"ok": True, "next": "login"}
+
     def lock(self):
         clipboard_tool.clear_if_owned()
         self.master_password = None
+        self.factor_secret = None
+        crypto.set_second_factor(None)
+        self.reauth_until = 0.0
         self.entries = []
         self.trash = []
         self._reminders_notified = False
@@ -595,12 +737,15 @@ class WebApi:
                 except Exception:
                     continue
                 size = len(raw)
+                if len(attachments) >= vault_core.MAX_ATTACHMENTS:
+                    return {"error": self._localized("Слишком много вложений.", "Too many attachments.")}
                 if size > MAX_ATTACHMENT_BYTES:
                     return {"error": self._msg("att_too_big")}
                 total_bytes += size
                 if total_bytes > MAX_ATTACHMENTS_TOTAL:
                     return {"error": self._msg("att_total_too_big")}
-                attachments.append({"id": str(item.get("id") or secrets.token_hex(6)), "name": str(item.get("name"))[:200], "size": size, "mime": str(item.get("mime") or ""), "data": data})
+                safe_name = security_extra.safe_attachment_name(item.get("name"))
+                attachments.append({"id": str(item.get("id") or secrets.token_hex(6)), "name": safe_name, "size": size, "mime": str(item.get("mime") or ""), "data": data, "dangerous": security_extra.suspicious_attachment(safe_name)})
 
         is_new = bool(payload.get("is_new"))
         index = payload.get("index")
@@ -651,6 +796,8 @@ class WebApi:
         return {"ok": True, "entries": self.entries, "index": index, "is_new": False, "status": status}
 
     def delete_entry(self, index):
+        if not self._reauth_ok():
+            return {"error": self._reauth_error()}
         if not isinstance(index, int) or not (0 <= index < len(self.entries)):
             return {"error": self.tr("status_delete_failed", err="index")}
         service = self.entries[index].get("service", "")
@@ -830,12 +977,13 @@ class WebApi:
         except OSError as exc:
             return {"error": str(exc)}
         mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
-        return {"ok": True, "attachment": {"id": secrets.token_hex(6), "name": os.path.basename(path), "size": len(raw), "mime": mime, "data": base64.b64encode(raw).decode("ascii")}}
+        safe_name = security_extra.safe_attachment_name(os.path.basename(path))
+        return {"ok": True, "attachment": {"id": secrets.token_hex(6), "name": safe_name, "size": len(raw), "mime": mime, "data": base64.b64encode(raw).decode("ascii"), "dangerous": security_extra.suspicious_attachment(safe_name)}}
 
     def save_attachment(self, name, data):
         if self._window is None:
             return None
-        safe_name = os.path.basename(str(name or "attachment.bin")) or "attachment.bin"
+        safe_name = security_extra.safe_attachment_name(name)
         try:
             result = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=safe_name, file_types=(self._msg("files_all"),))
         except Exception:
@@ -860,6 +1008,9 @@ class WebApi:
             return {"error": self._msg("err_master_min", n=MIN_MASTER_LENGTH)}
         if problem == "weak":
             return {"error": self._msg("err_master_weak")}
+        breach = security_extra.hibp_count(new)
+        if breach:
+            return {"error": self._localized("Новый мастер-пароль найден в утечках (%d раз). Придумайте другой." % breach, "This new master password appears in breaches (%d times). Choose another." % breach)}
         if new != repeat:
             return {"error": self.tr("err_change_mismatch")}
         if new == current:
@@ -886,6 +1037,8 @@ class WebApi:
         return _file_path(result)
 
     def export_vault(self, path, password, repeat):
+        if not self._reauth_ok():
+            return {"error": self._reauth_error()}
         problem = master_password_problem(password)
         if problem == "short":
             return {"error": self._msg("err_master_min", n=MIN_MASTER_LENGTH)}
@@ -898,6 +1051,7 @@ class WebApi:
         except OSError as exc:
             return {"error": self.tr("err_export_failed", err=exc)}
         journal_tool.add(self.master_password, "export", os.path.basename(str(path or "")))
+        self.reauth_until = 0.0
         return {"ok": True, "status": self.tr("status_exported", n=len(self.entries))}
 
     def choose_import_path(self):
@@ -1185,6 +1339,8 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
     def restore_backup(self, name):
         if not self.master_password:
             return {"error": self._msg("status_auto_locked")}
+        if not self._reauth_ok():
+            return {"error": self._reauth_error()}
         data = vault_core.restore_backup(name, self.master_password)
         if data is None:
             return {"error": self._msg("status_backup_failed")}
@@ -1193,6 +1349,7 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
         self._apply_meta(data.get("meta") or {})
         self._reload_hotkeys()
         journal_tool.add(self.master_password, "backup_restore", str(name))
+        self.reauth_until = 0.0
         return {"ok": True, "entries": self.entries, "trash": self.trash_list(),
                 "user_name": self.user_name, "settings": self._behavior(), "status": self._msg("status_backup_restored")}
 
@@ -1375,6 +1532,8 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
 
     def _after_start(self):
         try:
+            security_extra.disable_crash_dumps()
+            security_extra.protect_window(brand.APP_TITLE)
             self.desktop = DesktopIntegration({
                 "show": self._tray_show,
                 "hide": self._tray_hide,
@@ -1382,6 +1541,7 @@ h1{{font-size:22px}} h2{{font-size:16px;margin-top:22px}} code{{background:#f2f2
                 "lock": self._tray_lock,
                 "autotype": self._tray_autotype,
                 "search": self._tray_search,
+                "panic": self.panic,
                 "exit": self.exit_app,
                 "menu_items": self._tray_menu_items,
                 "lang": lambda: self.lang,
