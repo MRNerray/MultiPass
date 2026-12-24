@@ -263,4 +263,6 @@ The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with it
 
 ## License
 
-Add a `LICENSE` file before publishing. © Critica.
+The project is distributed under the [MIT License](LICENSE).
+
+© Critica
