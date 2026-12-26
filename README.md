@@ -1,16 +1,29 @@
 ﻿# MultiPass by Critica
 
-**A local password manager for Windows and Linux** that keeps logins and passwords in a single encrypted file on your computer — no cloud, no accounts, no subscriptions.
+**A local password manager for Windows, Linux and Android** that keeps logins and passwords in a single encrypted file on your device — no cloud, no accounts, no subscriptions.
 
 **Project website:** https://mrnerray.github.io/MultiPass/ — the page source is [docs/index.html](docs/index.html) (a single self-contained HTML file)
 
-**Releases:** https://github.com/MRNerray/MultiPass/releases — ready Windows builds, the Linux archive and source archives
+**Releases:** https://github.com/MRNerray/MultiPass/releases — ready Windows and Android builds, the Linux archive and source archives
 
 **Channels:** [VK Video](https://vkvideo.ru/@club244495332) · [MAX](https://max.ru/join/L11YEkfwF6BXE8D17MwyvMmBgjnSTQRrNBbBO6kBYpw) — project news and videos
 
 [Русская версия](README.ru.md)
 
 ---
+
+## What's new in 1.4.0
+
+- **Android app** — a native Android application (Java, no Google dependencies, Android 8.0+): unlock with a master password and work with the vault right on the phone
+- **Encrypted vault on the device** — `multipass_vault.dat` in the app's private storage: AES-256-GCM, the key is derived from the master password with PBKDF2-HMAC-SHA256 (120 000 iterations, 16-byte salt, 12-byte nonce, format `MPV1`)
+- **Entries** — service, login, password, URL, category, notes, TOTP secret (RFC 6238), favourites, pinning, password-change reminders and secure notes without a password; search across service, login, URL and notes
+- **Password generator** — length 4–128, lowercase / uppercase / digits / symbols, «exclude similar characters»; generator settings are saved
+- **Password audit** — weak (shorter than 10 characters or fewer than 3 character types), reused and overdue passwords
+- **Trash** — deleted entries can be restored, deleted forever or the trash can be cleared
+- **Breach check (Have I Been Pwned)** — k-anonymity: only the first 5 characters of the SHA-1 hash are sent, the response is compared locally
+- **Export and import** — encrypted `.mpvault` export (same `MPV1` format), `.mpvault` import with the file's master password, CSV import with header detection
+- **Change master password and lock** — re-encrypts the vault with a new master password; «Lock» returns to the unlock screen
+- **Version 1.4.0** — `MultiPass-Android-1.4.0.apk`; the Windows and Linux builds are unchanged from 1.3.0
 
 ## What's new in 1.3.0
 
@@ -109,6 +122,7 @@
 - **256 interface languages** — Russian, English, Kazakh, German, French, Spanish, Chinese, Japanese, and 248 more, from Arabic to Zulu
 - **User profile** — the app greets you by the name you enter once
 - **Windows and Linux** — an installer and uninstaller for Windows 10/11, standalone executables, and a Linux edition with `run.sh`, `run-cli.sh`, `install.sh` and `build_linux.sh`
+- **Android app** — a native Android 8.0+ application (`Android/`): encrypted vault on the device, entries with TOTP and secure notes, generator, audit, trash, Have I Been Pwned breach check, encrypted export/import and CSV import, master password change
 
 ## Tech stack
 
@@ -123,6 +137,7 @@
 - [zxcvbn](https://github.com/dropbox/zxcvbn) — password strength estimation
 - PyInstaller — standalone executables (Windows and Linux)
 - A custom Python installer (Inno-style UI)
+- Java and the Android SDK (API 26–34, `android.jar`, `org.json`) — the Android app (`Android/src/com/critica/multipass/`): `AES/GCM/NoPadding` via `javax.crypto`, `PBKDF2WithHmacSHA256`, `HttpURLConnection` for the HIBP check
 
 ## Releases
 
@@ -135,6 +150,8 @@ Ready builds and source archives are published on GitHub Releases: https://githu
 | `multipass-cli-x86_x64.exe` | Windows | Console CLI |
 | `multipass-windows-x86_x64.zip` | Windows | Sources of the Windows edition (`Windows/`) |
 | `multipass-linux-x86_x64.tar.gz` | Linux | Sources and scripts of the Linux edition (`Linux/`) |
+| `MultiPass-Android-1.4.0.apk` | Android | APK for Android 8.0+ (API 26) |
+| `multipass-android-1.4.0-src.zip` | Android | Sources of the Android app (`Android/`) |
 
 ## Quick start
 
@@ -210,6 +227,12 @@ bash build_linux.sh    # build standalone binaries (run on Linux; no cross-compi
 
 Linux specifics: native Linux window frame, the default «Linux» theme in the Yaru style (accent `#E95420`), `DejaVu Sans` / `DejaVu Sans Mono` fonts, a PNG icon, and XDG data paths (`~/.local/share/Critica/MultiPass/data` and `.../backups`, overridable with `MULTIPASS_HOME`). See `Linux/README_LINUX.md` for details.
 
+### Option D — Android
+
+Download `MultiPass-Android-1.4.0.apk` from [Releases](https://github.com/MRNerray/MultiPass/releases) and install it on an Android 8.0+ device (allow installation from unknown sources when prompted). The app needs no Google services and works offline; the Internet permission is used only for the Have I Been Pwned check.
+
+On first launch create a master password (at least 6 characters) — it is not recoverable. The vault is stored in the app's private storage (`multipass_vault.dat`); the «Menu» button opens the generator, audit, trash, breach check, export/import and master password change. Sources and build notes: `Android/README.md`.
+
 ## Usage
 
 **GUI**
@@ -230,7 +253,7 @@ Linux specifics: native Linux window frame, the default «Linux» theme in the Y
 
 ## Project structure
 
-In the GitHub repository the sources are split into two platform folders: `Windows/` (Windows edition) and `Linux/` (Linux edition).
+In the GitHub repository the sources are split into platform folders: `Windows/` (Windows edition), `Linux/` (Linux edition) and `Android/` (Android app).
 
 ```
 Chat-9/
@@ -265,6 +288,7 @@ Chat-9/
 │   ├── settings.py        language, theme and New Year mode (other settings live in encrypted vault metadata)
 │   └── paths.py           data locations
 ├── web/                   Liquid Glass interface (index.html, style.css, app.js, icon.png)
+├── android/               Android app: AndroidManifest.xml, src/…/MainActivity.java, VaultManager.java, res/, README.md
 ├── installer/             custom setup/uninstall UI
 ├── assets/                icon and images
 ├── docs/                  site source (index.html) and presentation
@@ -274,6 +298,8 @@ Chat-9/
 ```
 
 The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with its own `src/`, `web/`, `assets/`, `run.sh`, `run-cli.sh`, `install.sh`, `build_linux.sh` and `README_LINUX.md`.
+
+The Android app lives in `Android/` (the working folder is `android/`): `AndroidManifest.xml`, `src/com/critica/multipass/` (`MainActivity.java`, `VaultManager.java`), `res/` and `README.md`. It is built with the Android SDK build tools (aapt2, javac, d8, zipalign, apksigner) — see `Android/README.md`.
 
 ## Where data is stored
 
@@ -294,6 +320,8 @@ The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with it
 
 **Linux** — XDG paths: `~/.local/share/Critica/MultiPass/data` and `~/.local/share/Critica/MultiPass/backups` (override with `MULTIPASS_HOME`). The file formats are the same as on Windows.
 
+**Android** — the vault lives in the app's private storage: `multipass_vault.dat` (format `MPV1`: 4-byte magic `MPV1`, 16-byte salt, 12-byte nonce, AES-256-GCM ciphertext; key — PBKDF2-HMAC-SHA256, 120 000 iterations). Android backup is disabled (`allowBackup="false"`), so the file is not copied to Google cloud backups.
+
 > Keep `data/multipass.dat` and your master password safe. There is no recovery: without the master password the vault cannot be decrypted.
 
 ## Security notes
@@ -307,6 +335,7 @@ The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with it
 - Auto-type is allowed only in browser windows; copying a password marks the clipboard to be excluded from history and monitoring; on POSIX data files get mode 600 and directories 700; CSP is added to `web/index.html`; XML import uses `defusedxml` with a 50 MB limit.
 - On Windows the vault, backups and export files are marked hidden.
 - The vault is stored locally; no accounts or telemetry. Network is used only for optional encrypted sync (folder/WebDAV) and the explicit Have I Been Pwned check, which sends only the first 5 characters of a SHA-1 hash.
+- The Android app keeps the vault only in app-private storage (`allowBackup="false"`); the master password must be at least 6 characters and is not recoverable. The Internet permission is used only for the optional Have I Been Pwned check (k-anonymity: only the first 5 characters of the SHA-1 hash are sent).
 
 ## License
 
