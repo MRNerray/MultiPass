@@ -54,10 +54,14 @@ def _key():
     return hashlib.sha256(b"MultiPass security state v2|" + _machine_id().encode("utf-8")).digest()
 
 
+def _machine_tag():
+    return hashlib.sha256(b"MultiPass machine tag v3|" + _machine_id().encode("utf-8")).hexdigest()
+
+
 def _encrypt(state):
     nonce = os.urandom(12)
     cipher = AESGCM(_key()).encrypt(nonce, json.dumps(state, ensure_ascii=False).encode("utf-8"), _AAD)
-    return {"v": 2, "blob": base64.b64encode(nonce + cipher).decode("ascii")}
+    return {"v": 3, "machine": _machine_tag(), "blob": base64.b64encode(nonce + cipher).decode("ascii")}
 
 
 def _decrypt(raw):
@@ -94,37 +98,65 @@ def _write(state):
         pass
 
 
-def _read():
-    """Возвращает (state, ok). ok=False — файла нет или он повреждён/подменён."""
+def _read_ex():
+    """Возвращает (state, status): ok / missing / moved / tampered."""
     try:
         with open(SECURITY_FILE, encoding="utf-8") as f:
             raw = json.load(f)
+    except FileNotFoundError:
+        return None, "missing"
     except OSError:
-        return None, False
+        return None, "missing"
     except ValueError:
-        return None, False
+        return None, "tampered"
     if not isinstance(raw, dict):
-        return None, False
+        return None, "tampered"
     # Миграция старого открытого security.json (без подписи/шифрования).
     if "blob" not in raw and any(k in raw for k in ("fails", "locked_until", "attempts")):
         state = {"fails": int(raw.get("fails") or 0), "locked_until": float(raw.get("locked_until") or 0),
                  "last_fail": float(raw.get("last_fail") or 0), "attempts": raw.get("attempts") if isinstance(raw.get("attempts"), list) else []}
         _write(state)
-        return state, True
+        return state, "ok"
+    if "blob" not in raw:
+        return None, "tampered"
+    machine = raw.get("machine")
+    if machine is not None and machine != _machine_tag():
+        # Файл перенесён с другого компьютера: не блокируем вход, пересоздаём состояние.
+        return None, "moved"
     state = _decrypt(raw)
     if state is None:
-        return None, False
-    return state, True
+        if machine is None:
+            # Старый v2 без метки машины: скорее всего файл с другого ПК.
+            return None, "moved"
+        return None, "tampered"
+    if machine is None:
+        try:
+            _write(state)  # мягкая миграция v2 -> v3 с меткой машины
+        except Exception:
+            pass
+    return state, "ok"
+
+
+def _read():
+    """Совместимый враппер: (state, ok)."""
+    state, status = _read_ex()
+    return state, status == "ok"
 
 
 def _load(now=None):
-    """Загружает состояние; при отсутствии/повреждении при существующем сейфе — блокирует."""
+    """Загружает состояние. Перенос на другой ПК не блокирует вход; повреждение
+    зашифрованного файла на той же машине считается попыткой обхода."""
     now = time.time() if now is None else now
-    state, ok = _read()
-    if ok:
+    state, status = _read_ex()
+    if status == "ok":
         return state
     if not os.path.isfile(VAULT_FILE):
         return {}
+    if status in ("missing", "moved"):
+        # security.json мог не скопироваться вместе с сейфом или принадлежать другому ПК.
+        fresh = {}
+        _write(fresh)
+        return fresh
     state = _fresh_tamper_state(now)
     _write(state)
     return state

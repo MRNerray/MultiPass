@@ -12,18 +12,14 @@
 
 ---
 
-## What's new in 1.4.0
+## What's new in 1.2.3 (Android)
 
-- **Android app** — a native Android application (Java, no Google dependencies, Android 8.0+): unlock with a master password and work with the vault right on the phone
-- **Encrypted vault on the device** — `multipass_vault.dat` in the app's private storage: AES-256-GCM, the key is derived from the master password with PBKDF2-HMAC-SHA256 (120 000 iterations, 16-byte salt, 12-byte nonce, format `MPV1`)
-- **Entries** — service, login, password, URL, category, notes, TOTP secret (RFC 6238), favourites, pinning, password-change reminders and secure notes without a password; search across service, login, URL and notes
-- **Password generator** — length 4–128, lowercase / uppercase / digits / symbols, «exclude similar characters»; generator settings are saved
-- **Password audit** — weak (shorter than 10 characters or fewer than 3 character types), reused and overdue passwords
-- **Trash** — deleted entries can be restored, deleted forever or the trash can be cleared
-- **Breach check (Have I Been Pwned)** — k-anonymity: only the first 5 characters of the SHA-1 hash are sent, the response is compared locally
-- **Export and import** — encrypted `.mpvault` export (same `MPV1` format), `.mpvault` import with the file's master password, CSV import with header detection
-- **Change master password and lock** — re-encrypts the vault with a new master password; «Lock» returns to the unlock screen
-- **Version 1.4.0** — `MultiPass-Android-1.4.0.apk`; the Windows and Linux builds are unchanged from 1.3.0
+- **Android app 1.2.3** — `MultiPass-Android-1.2.3.apk` (versionCode 123): a native Android 8.0+ application (Java, no Google dependencies)
+- **Argon2id and a format shared with Windows/Linux** — the key is derived with Argon2id (64 MiB, 2 iterations, 2 lanes, BouncyCastle 1.80); the vault (`MPV5`) and export (`MPX5`) are desktop-compatible: AES-256-GCM, the KDF header is authenticated as associated data. Old Android `MPV1` vaults (PBKDF2, 120 000 iterations) are opened and migrate automatically on unlock
+- **Entries and tools** — service (350 built-in suggestions), login, password, URL, category, folder, tags, notes, TOTP (RFC 6238), favourite, pin, password-change reminder, secure notes and entry kinds (bank card, document, API key, SSH key, Wi-Fi, licence, note); password history, attachments (up to 10 MB per file, 25 MB per entry, 50 files), search
+- **Interface and tools** — 17 themes and an animated aurora background; generator of passwords and passphrases (EFF Large Wordlist, 7772 words), password audit, trash, activity journal, backups (5 latest), Have I Been Pwned breach check (k-anonymity), `.mpvault` export/import, CSV import, master password change
+- **Desktop sources** — `Windows/src` and `Linux/src`: `crypto.py` — KDF input v2 (master password plus domain-separated HMAC of the second factor), reading old vaults with the previous second-factor format (legacy fallback) and best-effort buffer wiping via `ctypes.memset`; `login_guard.py` — `security.json` v3 with a machine tag: moving to another computer does not block login, corruption on the same machine is treated as a bypass attempt
+- **Version 1.2.3** — `MultiPass-Android-1.2.3.apk`; if version 1.4.0 is installed (versionCode 140), uninstall it first — Android does not install an update with a lower versionCode (123). The Windows and Linux builds are unchanged from 1.3.0
 
 ## What's new in 1.3.0
 
@@ -122,7 +118,7 @@
 - **256 interface languages** — Russian, English, Kazakh, German, French, Spanish, Chinese, Japanese, and 248 more, from Arabic to Zulu
 - **User profile** — the app greets you by the name you enter once
 - **Windows and Linux** — an installer and uninstaller for Windows 10/11, standalone executables, and a Linux edition with `run.sh`, `run-cli.sh`, `install.sh` and `build_linux.sh`
-- **Android app** — a native Android 8.0+ application (`Android/`): encrypted vault on the device, entries with TOTP and secure notes, generator, audit, trash, Have I Been Pwned breach check, encrypted export/import and CSV import, master password change
+- **Android app** — a native Android 8.0+ application (`Android/`): an `MPV5` encrypted vault (Argon2id + AES-256-GCM, a format shared with Windows/Linux), entries with folders, tags, password history, attachments, TOTP and secure notes, 17 themes, 350 services, passphrases, generator, audit, trash, activity journal, backups, Have I Been Pwned breach check, `.mpvault` export/import, CSV import, master password change
 
 ## Tech stack
 
@@ -137,7 +133,7 @@
 - [zxcvbn](https://github.com/dropbox/zxcvbn) — password strength estimation
 - PyInstaller — standalone executables (Windows and Linux)
 - A custom Python installer (Inno-style UI)
-- Java and the Android SDK (API 26–34, `android.jar`, `org.json`) — the Android app (`Android/src/com/critica/multipass/`): `AES/GCM/NoPadding` via `javax.crypto`, `PBKDF2WithHmacSHA256`, `HttpURLConnection` for the HIBP check
+- Java and the Android SDK (API 26–34, `android.jar`, `org.json`) — the Android app (`Android/src/com/critica/multipass/`): `AES/GCM/NoPadding` via `javax.crypto`, Argon2id via BouncyCastle (`Android/libs/bcprov-jdk18on-1.80.jar`), `PBKDF2WithHmacSHA256` to read old `MPV1` vaults, `HttpURLConnection` for the HIBP check
 
 ## Releases
 
@@ -150,8 +146,8 @@ Ready builds and source archives are published on GitHub Releases: https://githu
 | `multipass-cli-x86_x64.exe` | Windows | Console CLI |
 | `multipass-windows-x86_x64.zip` | Windows | Sources of the Windows edition (`Windows/`) |
 | `multipass-linux-x86_x64.tar.gz` | Linux | Sources and scripts of the Linux edition (`Linux/`) |
-| `MultiPass-Android-1.4.0.apk` | Android | APK for Android 8.0+ (API 26) |
-| `multipass-android-1.4.0-src.zip` | Android | Sources of the Android app (`Android/`) |
+| `MultiPass-Android-1.2.3.apk` | Android | APK for Android 8.0+ (API 26) |
+| `multipass-android-1.2.3-src.zip` | Android | Sources of the Android app (`Android/`) |
 
 ## Quick start
 
@@ -229,9 +225,9 @@ Linux specifics: native Linux window frame, the default «Linux» theme in the Y
 
 ### Option D — Android
 
-Download `MultiPass-Android-1.4.0.apk` from [Releases](https://github.com/MRNerray/MultiPass/releases) and install it on an Android 8.0+ device (allow installation from unknown sources when prompted). The app needs no Google services and works offline; the Internet permission is used only for the Have I Been Pwned check.
+Download `MultiPass-Android-1.2.3.apk` from [Releases](https://github.com/MRNerray/MultiPass/releases) and install it on an Android 8.0+ device (allow installation from unknown sources when prompted). If version 1.4.0 is installed (versionCode 140), uninstall it first: Android does not install an update with a lower versionCode over it (1.2.3 has versionCode 123). The app needs no Google services and works offline; the Internet permission is used only for the Have I Been Pwned check.
 
-On first launch create a master password (at least 6 characters) — it is not recoverable. The vault is stored in the app's private storage (`multipass_vault.dat`); the «Menu» button opens the generator, audit, trash, breach check, export/import and master password change. Sources and build notes: `Android/README.md`.
+On first launch create a master password (at least 6 characters) — it is not recoverable. The vault is stored in the app's private storage (`multipass_vault.dat`, `MPV5` format — it can be moved between Android and desktop); the «Menu» button opens the audit, activity journal, backups, generator, trash, breach check, export/import and master password change. Sources and build notes: `Android/README.md`.
 
 ## Usage
 
@@ -288,7 +284,7 @@ Chat-9/
 │   ├── settings.py        language, theme and New Year mode (other settings live in encrypted vault metadata)
 │   └── paths.py           data locations
 ├── web/                   Liquid Glass interface (index.html, style.css, app.js, icon.png)
-├── android/               Android app: AndroidManifest.xml, src/…/MainActivity.java, VaultManager.java, res/, README.md
+├── android/               Android app: AndroidManifest.xml, src/…/{MainActivity,VaultManager,Themes,AuroraBackgroundView}.java, assets/, libs/, res/, README.md
 ├── installer/             custom setup/uninstall UI
 ├── assets/                icon and images
 ├── docs/                  site source (index.html) and presentation
@@ -299,7 +295,7 @@ Chat-9/
 
 The Linux edition is a separate folder — `Desktop\MultiPass\Linux` — with its own `src/`, `web/`, `assets/`, `run.sh`, `run-cli.sh`, `install.sh`, `build_linux.sh` and `README_LINUX.md`.
 
-The Android app lives in `Android/` (the working folder is `android/`): `AndroidManifest.xml`, `src/com/critica/multipass/` (`MainActivity.java`, `VaultManager.java`), `res/` and `README.md`. It is built with the Android SDK build tools (aapt2, javac, d8, zipalign, apksigner) — see `Android/README.md`.
+The Android app lives in `Android/` (the working folder is `android/`): `AndroidManifest.xml`, `src/com/critica/multipass/` (`MainActivity.java`, `VaultManager.java`, `Themes.java`, `AuroraBackgroundView.java`), `assets/` (`services.json`, `themes.json`, `wordlist.txt`), `libs/bcprov-jdk18on-1.80.jar`, `res/` and `README.md`. It is built with the Android SDK build tools (aapt2, javac, d8, zipalign, apksigner) — see `Android/README.md`.
 
 ## Where data is stored
 
@@ -320,22 +316,22 @@ The Android app lives in `Android/` (the working folder is `android/`): `Android
 
 **Linux** — XDG paths: `~/.local/share/Critica/MultiPass/data` and `~/.local/share/Critica/MultiPass/backups` (override with `MULTIPASS_HOME`). The file formats are the same as on Windows.
 
-**Android** — the vault lives in the app's private storage: `multipass_vault.dat` (format `MPV1`: 4-byte magic `MPV1`, 16-byte salt, 12-byte nonce, AES-256-GCM ciphertext; key — PBKDF2-HMAC-SHA256, 120 000 iterations). Android backup is disabled (`allowBackup="false"`), so the file is not copied to Google cloud backups.
+**Android** — the vault lives in the app's private storage: `multipass_vault.dat` (format `MPV5`: magic `MPV5`, 4-byte KDF parameters — Argon2id, 64 MiB, 2 iterations, 2 lanes, 16-byte salt, 12-byte nonce, AES-256-GCM ciphertext; the header is authenticated as AAD). Automatic backups go to `backups/multipass-<time>.bak` (the 5 latest are kept). Android backup is disabled (`allowBackup="false"`), so the file is not copied to Google cloud backups.
 
 > Keep `data/multipass.dat` and your master password safe. There is no recovery: without the master password the vault cannot be decrypted.
 
 ## Security notes
 
 - The vault file (MPV5) has a header with KDF parameters (salt, nonce) and the AES-256-GCM ciphertext; the header is authenticated as associated data, so a wrong password, corruption or an unknown format is rejected, and damaged files are logged to `data/crypto_errors.log`.
-- The key is derived with Argon2id (64 MiB, 2 lanes; iterations auto-calibrated to the machine for ≈0.5 s); the master password must be at least 10 characters with a zxcvbn score ≥ 3 (GUI and CLI); a second factor (keyfile or two recovery codes) is mixed into the master password when deriving the key.
+- The key is derived with Argon2id (64 MiB, 2 lanes; iterations auto-calibrated to the machine for ≈0.5 s); the master password must be at least 10 characters with a zxcvbn score ≥ 3 (GUI and CLI); a second factor (keyfile or two recovery codes) is mixed into the master password through a domain-separated HMAC (`MultiPass KDF input v2`); old vaults with the previous second-factor format are opened via a legacy fallback.
 - The window is protected from screen capture (`WDA_EXCLUDEFROMCAPTURE`) and passwords blur when focus is lost; panic mode `Ctrl+Alt+P` instantly locks the vault, clears the clipboard and wipes data from memory; the master password is required before export, entry deletion and backup restore.
 - The action journal is protected by an HMAC chain (`verify()`); updates are accepted only with a valid Ed25519 signature and matching SHA-256; import checks for zip bombs and path traversal; backup integrity is verified automatically.
-- `data/security.json` is encrypted with a key derived from MachineGuid / machine-id; login attempts are stored inside, and deleting or corrupting the file while a vault exists locks login for 30 seconds.
+- `data/security.json` (v3) is encrypted with a key derived from MachineGuid / machine-id and carries a machine tag; login attempts are stored inside, corruption of the file on the same machine locks login for 30 seconds, while moving the vault together with the file to another computer does not (the state is recreated).
 - The WebDAV password lives in Windows Credential Manager / Linux Secret Service; WebDAV works over HTTPS only with certificate verification; sync conflicts keep the losing version in `multipass.conflict-*`; ETag/If-Match, If-Unmodified-Since and If-None-Match are used.
 - Auto-type is allowed only in browser windows; copying a password marks the clipboard to be excluded from history and monitoring; on POSIX data files get mode 600 and directories 700; CSP is added to `web/index.html`; XML import uses `defusedxml` with a 50 MB limit.
 - On Windows the vault, backups and export files are marked hidden.
 - The vault is stored locally; no accounts or telemetry. Network is used only for optional encrypted sync (folder/WebDAV) and the explicit Have I Been Pwned check, which sends only the first 5 characters of a SHA-1 hash.
-- The Android app keeps the vault only in app-private storage (`allowBackup="false"`); the master password must be at least 6 characters and is not recoverable. The Internet permission is used only for the optional Have I Been Pwned check (k-anonymity: only the first 5 characters of the SHA-1 hash are sent).
+- The Android app keeps the vault only in app-private storage (`allowBackup="false"`); the key is derived with Argon2id (64 MiB, 2 iterations, 2 lanes), the master password must be at least 6 characters and is not recoverable. The Internet permission is used only for the optional Have I Been Pwned check (k-anonymity: only the first 5 characters of the SHA-1 hash are sent).
 
 ## License
 

@@ -87,20 +87,46 @@ def has_second_factor():
     return _SECOND_FACTOR is not None
 
 
-def _effective_password(password):
+def _effective_password(password, legacy=False):
+    """Формирует вход KDF: мастер-пароль + доменно-разделённый HMAC второго фактора.
+
+    Формат v2: domain || len(master) || master || len(HMAC(secret, binding)) || HMAC.
+    Старый формат (password + \\x1f + base64(secret)) поддерживается только для чтения
+    существующих сейфов и не используется при новой записи.
+    """
+    base = str(password).encode("utf-8")
     if _SECOND_FACTOR is None:
-        return str(password)
-    return str(password) + "\x1f" + base64.b64encode(_SECOND_FACTOR).decode("ascii")
+        return bytearray(base)
+    if legacy:
+        return bytearray(base + b"\x1f" + base64.b64encode(_SECOND_FACTOR))
+    tag = hmac.new(bytes(_SECOND_FACTOR), b"MultiPass second factor binding v2", hashlib.sha256).digest()
+    domain = b"MultiPass KDF input v2\x00"
+    out = bytearray(len(domain) + 4 + len(base) + 4 + len(tag))
+    off = 0
+    out[off:off + len(domain)] = domain
+    off += len(domain)
+    out[off:off + 4] = len(base).to_bytes(4, "big")
+    off += 4
+    out[off:off + len(base)] = base
+    off += len(base)
+    out[off:off + 4] = len(tag).to_bytes(4, "big")
+    off += 4
+    out[off:off + len(tag)] = tag
+    return out
 
 
-def _derive_argon2(password, salt, log_mem, iterations, lanes):
-    return bytearray(Argon2id(
-        salt=salt,
-        length=32,
-        iterations=int(iterations),
-        lanes=int(lanes),
-        memory_cost=1 << int(log_mem),
-    ).derive(_effective_password(password).encode("utf-8")))
+def _derive_argon2(password, salt, log_mem, iterations, lanes, legacy_factor=False):
+    effective = _effective_password(password, legacy=legacy_factor)
+    try:
+        return bytearray(Argon2id(
+            salt=salt,
+            length=32,
+            iterations=int(iterations),
+            lanes=int(lanes),
+            memory_cost=1 << int(log_mem),
+        ).derive(effective))
+    finally:
+        _wipe(effective)
 
 
 def _kdf(password, salt, log_n, r, p, maxmem=None):
@@ -112,8 +138,21 @@ def _kdf(password, salt, log_n, r, p, maxmem=None):
 
 
 def _wipe(buf):
+    """Best-effort затирание изменяемого буфера.
+
+    Для bytearray используется ctypes.memset по адресу буфера, затем обнуление
+    через индексы. Python не даёт абсолютных гарантий: копии строк/bytes и
+    внутренние буферы библиотек (OpenSSL/Argon2) могут оставаться в памяти до
+    перезаписи аллокатором. Поэтому все ключи и KDF-вход хранятся в bytearray.
+    """
     if buf is None:
         return
+    try:
+        if isinstance(buf, bytearray) and len(buf) > 0:
+            import ctypes
+            ctypes.memset((ctypes.c_char * len(buf)).from_buffer(buf), 0, len(buf))
+    except Exception:
+        pass
     try:
         for i in range(len(buf)):
             buf[i] = 0
@@ -135,7 +174,7 @@ def _seal(password, data, magic):
     return header + cipher
 
 
-def _decrypt_v4_header(password, blob, magic):
+def _decrypt_v4_header(password, blob, magic, legacy_factor=False):
     if len(blob) < len(magic) + HEADER:
         return None, "corrupt"
     pos = len(magic)
@@ -148,13 +187,31 @@ def _decrypt_v4_header(password, blob, magic):
     try:
         if kdf_id == KDF_SCRYPT and 10 <= p1 <= 22 and 1 <= p2 <= 64 and 1 <= p3 <= 16:
             key = bytearray(_kdf(password, salt, p1, p2, p3))
-        elif kdf_id == KDF_ARGON2 and 14 <= p1 <= 20 and 1 <= p2 <= 10 and 1 <= p3 <= 4:
-            key = _derive_argon2(password, salt, p1, p2, p3)
+        elif kdf_id == KDF_ARGON2 and 13 <= p1 <= 20 and 1 <= p2 <= 10 and 1 <= p3 <= 4:
+            key = _derive_argon2(password, salt, p1, p2, p3, legacy_factor=legacy_factor)
         else:
             return None, "corrupt"
         return AESGCM(bytes(key)).decrypt(nonce, cipher, header), "ok"
     finally:
         _wipe(key)
+
+
+def _decrypt_v4_with_fallback(password, blob, active_magic):
+    try:
+        data, reason = _decrypt_v4_header(password, blob, active_magic)
+    except InvalidTag:
+        data, reason = None, "bad_password"
+    if (data is None and reason == "bad_password" and _SECOND_FACTOR is not None
+            and len(blob) > len(active_magic) + 4
+            and blob[len(active_magic)] == KDF_ARGON2):
+        # Совместимость со старыми сейфами, где второй фактор дописывался строкой.
+        try:
+            data2, _reason2 = _decrypt_v4_header(password, blob, active_magic, legacy_factor=True)
+        except InvalidTag:
+            data2 = None
+        if data2 is not None:
+            return data2, "ok"
+    return data, reason
 
 
 def _decrypt_v3(password, blob, magic):
@@ -175,10 +232,10 @@ def _decrypt_checked(password, blob, magic):
     """Возвращает (plaintext | None, reason): ok / bad_password / corrupt / format."""
     try:
         if blob.startswith(magic):
-            return _decrypt_v4_header(password, blob, magic)
+            return _decrypt_v4_with_fallback(password, blob, magic)
         v4 = _LEGACY_V4.get(magic)
         if v4 and blob.startswith(v4):
-            return _decrypt_v4_header(password, blob, v4)
+            return _decrypt_v4_with_fallback(password, blob, v4)
         v3 = _LEGACY_V3.get(magic)
         if v3 and blob.startswith(v3):
             return _decrypt_v3(password, blob, v3)
