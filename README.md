@@ -338,3 +338,6 @@ The Android app lives in `Android/` (the working folder is `android/`): `Android
 The project is distributed under the [GNU GPL v3](LICENSE).
 
 © Critica
+
+##THANKS
+Many thanks to the participant Prostislavchiks for their help in developing this project.
